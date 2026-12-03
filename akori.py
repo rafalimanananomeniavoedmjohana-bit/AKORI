@@ -6621,10 +6621,24 @@ html:root:root:root:root body #login-wrap .auth-status, html:root:root:root:root
 html:root:root:root:root body #login-wrap .auth-status:empty, html:root:root:root:root body #login-wrap .auth-status:has(.prose:empty) { display:none!important; }
 html:root:root:root:root body #li-btn, html:root:root:root:root body #su-btn { position:relative;overflow:hidden;transition:background .15s,transform .1s!important; }
 html:root:root:root:root body #li-btn:active, html:root:root:root:root body #su-btn:active { transform:scale(.985); }
-html:root:root:root:root body #li-btn.busy, html:root:root:root:root body #su-btn.busy { color:transparent!important;-webkit-text-fill-color:transparent!important;pointer-events:none; }
-html:root:root:root:root body #li-btn.busy::after, html:root:root:root:root body #su-btn.busy::after { content:"";position:absolute;left:50%;top:50%;width:1.2rem;height:1.2rem;margin:-.6rem 0 0 -.6rem;border-radius:50%;
+html:root:root:root:root body #li-btn.busy, html:root:root:root:root body #su-btn.busy,
+html:root:root:root:root body[data-ak-busy="ob-next"] #ob-next, html:root:root:root:root body[data-ak-busy="ob-enter"] #ob-enter { color:transparent!important;-webkit-text-fill-color:transparent!important;pointer-events:none;position:relative; }
+html:root:root:root:root body[data-ak-busy] #onboarding-view .ob-actions button { pointer-events:none; }
+html:root:root:root:root body[data-ak-busy="ob-back"] #ob-back { opacity:.6; }
+html:root:root:root:root body #li-btn.busy::after, html:root:root:root:root body #su-btn.busy::after,
+html:root:root:root:root body[data-ak-busy="ob-next"] #ob-next::after, html:root:root:root:root body[data-ak-busy="ob-enter"] #ob-enter::after { content:"";position:absolute;left:50%;top:50%;width:1.2rem;height:1.2rem;margin:-.6rem 0 0 -.6rem;border-radius:50%;
   border:2px solid rgba(31,30,29,.25);border-top-color:#1f1e1d;animation:akspinb .7s linear infinite; }
 @keyframes akspinb { to { transform:rotate(360deg); } }
+/* Connexion : vues basculées par le navigateur (body.ak-auth, body.ak-reg) */
+html:root:root:root:root body:not(.ak-auth) #login-wrap, html:root:root:root:root body.ak-auth #landing,
+html:root:root:root:root body:not(.ak-reg) #register-panel, html:root:root:root:root body.ak-reg #login-panel { display:none!important; }
+/* Indicateurs de chargement de Gradio : encadré « 0.4s » posé sur chaque composant mis à jour et voile à 20 %.
+   Sur un lien gradio.live (latence réseau), ils recouvrent titres et cartes à chaque clic. AKORI affiche ses propres
+   attentes (bouton qui tourne, messages « ⏳ »), donc on les masque partout ; seul le mode « minimal » reste visible.
+   Sélecteurs indépendants de la version de Gradio (data-testid stable, pas de classes svelte-…). */
+html:root:root:root:root body .gradio-container [data-testid="status-tracker"]:not(.minimal) { display:none!important; }
+html:root:root:root:root body .gradio-container .pending:not(.message):not([class*="message"]) { opacity:1!important;animation:none!important; }
+html:root:root:root:root body .auth-status:not(:has(.prose *:not(:empty))) { min-height:0!important; }
 html:root:root:root:root body.m-mode #login-wrap { padding:0 .25rem!important; }
 html:root:root:root:root body.m-mode .auth-tab { padding:.65rem .9rem .7rem;font-size:.9rem; }
 
@@ -7849,20 +7863,43 @@ AKORI_NAV_JS = r"""
     wrap.querySelector('.no').focus();
   }, true);
   // Connexion : onglets « Se connecter / Créer un compte » posés sur la carte
+  // Bascules instantanées (aucun aller-retour serveur) : présentation <-> connexion, connexion <-> création de compte
   document.addEventListener('click', (event) => {
-    const tab = event.target.closest && event.target.closest('.auth-tab');
-    if (!tab) return;
-    const target = document.getElementById(tab.dataset.tab === 'register' ? 'go-register' : 'go-login');
-    if (target) target.click();
+    const el = event.target.closest && event.target.closest('.auth-tab, #go-register, #go-login, #back-land, #nav-logout');
+    if (!el) return;
+    const B = document.body.classList;
+    if (el.id === 'back-land') { B.remove('ak-auth', 'ak-reg'); window.scrollTo({ top: 0 }); return; }
+    if (el.id === 'nav-logout') { B.add('ak-auth'); B.remove('ak-reg'); return; }
+    const reg = el.id === 'go-register' || (el.classList.contains('auth-tab') && el.dataset.tab === 'register');
+    B.toggle('ak-reg', reg);
+    if (el.classList.contains('auth-tab')) {
+      const target = document.getElementById(reg ? 'go-register' : 'go-login');
+      if (target) target.click();   // le serveur vide les messages d'erreur
+    }
   });
   // Bouton « Continuer » : indicateur d'attente dans le bouton, jusqu'à la réponse
   document.addEventListener('click', (event) => {
-    const btn = event.target.closest && event.target.closest('#li-btn, #su-btn');
+    const btn = event.target.closest && event.target.closest('#li-btn, #su-btn, #ob-next, #ob-back, #ob-enter');
     if (!btn) return;
+    if (btn.id.startsWith('ob-')) {
+      // ces boutons sont redessinés par Gradio pendant la requête : l'état d'attente est porté par body
+      document.body.setAttribute('data-ak-busy', btn.id);
+      window.setTimeout(() => { if (document.body.getAttribute('data-ak-busy') === btn.id) document.body.removeAttribute('data-ak-busy'); }, 12000);
+      return;
+    }
     btn.classList.add('busy');
     window.setTimeout(() => btn.classList.remove('busy'), 12000);
   });
   const authWatch = () => {
+    // Accueil (4 étapes) : le bouton cesse de tourner dès que l'étape ou le message d'erreur change
+    const ob = document.getElementById('onboarding-view');
+    if (ob) {
+      const panels = [...ob.querySelectorAll('.ob-panel')];
+      const err = ((document.querySelector('#ob-error .prose, #ob-error .md') || {}).textContent || '').trim();   // sans le compteur de Gradio
+      const sig = panels.map((x) => (x.offsetParent !== null ? '1' : '0')).join('') + '|' + err;
+      if (ob.__akSig !== sig) { ob.__akSig = sig; document.body.removeAttribute('data-ak-busy'); }
+    }
+    if ((!ob || ob.offsetParent === null) && document.body.hasAttribute('data-ak-busy')) document.body.removeAttribute('data-ak-busy');   // accueil quitté
     const reg = document.getElementById('register-panel');
     const regOn = !!(reg && reg.offsetParent !== null);
     document.body.classList.toggle('auth-login', !regOn);
@@ -8161,7 +8198,11 @@ AKORI_NAV_JS = r"""
   scanLr();
   document.addEventListener('click', (event) => {
     const login = event.target.closest && event.target.closest('.ld-login');
-    if (login) { const b = document.getElementById('land-login-btn'); if (b) { b.click(); window.scrollTo({ top: 0 }); } return; }
+    if (login) {
+      document.body.classList.add('ak-auth'); document.body.classList.remove('ak-reg');
+      const b = document.getElementById('land-login-btn'); if (b) b.click();
+      window.scrollTo({ top: 0 }); return;
+    }
     const anchor = event.target.closest && event.target.closest('.ld-links a, .ld a[href^="#ld-"]');
     if (anchor) { event.preventDefault(); const t = document.getElementById(anchor.getAttribute('href').slice(1)); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     const br = event.target.closest && event.target.closest('.mm-bnode');
@@ -8993,7 +9034,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
       with gr.Column(visible=True, elem_id="landing") as landing_col:
         gr.HTML(landing_html())
         land_login_btn = gr.Button("login", elem_id="land-login-btn", elem_classes="akori-hidden")
-      with gr.Column(visible=False, elem_id="login-wrap") as login_wrap:
+      with gr.Column(visible=True, elem_id="login-wrap") as login_wrap:   # affiché par body.ak-auth (CSS), sans attendre le serveur
         # Connexion façon Claude : logo, grande accroche, carte sobre ; comptes récents façon Messenger
         with gr.Row(elem_id="auth-top"):
             gr.HTML(f"<div class='auth-logo'><img src='{LOGO_DATA_URI}' alt='AKORI'><span>AKORI</span></div>")
@@ -9012,7 +9053,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
             forgot_btn = gr.Button("Mot de passe oublié ?", elem_classes="link-btn")
             gr.HTML("<div class='auth-or'><span>OU</span></div>")
             go_register = gr.Button("Créer un compte", elem_classes="auth-alt", elem_id="go-register")
-        with gr.Column(visible=False, elem_id="register-panel", elem_classes="auth-panel auth-card") as register_panel:
+        with gr.Column(visible=True, elem_id="register-panel", elem_classes="auth-panel auth-card") as register_panel:   # affiché par body.ak-reg
             gr.HTML("<div class='auth-card-title'>Créer un compte</div>")
             su_user = gr.Textbox(label="E-mail", placeholder="prenom.nom@gmail.com", elem_id="su-user", info="Une adresse réelle que vous consultez.")
             su_pass = gr.Textbox(label="Mot de passe", type="password", placeholder="8 caractères minimum", elem_id="su-pass")
@@ -9669,36 +9710,33 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
         """Après toute connexion : alignement du menu, langue du profil, onboarding remis à la première étape."""
         return (event.then(None, None, None, js=ALIGN_JS)
                      .then(None, lang_choice, None, js=LANG_APPLY_JS)
-                     .then(ob_reset, None, OB_RESET_OUT, queue=False))
+                     .then(ob_reset, None, OB_RESET_OUT, queue=False, show_progress="hidden"))
 
-    _after_enter(li_btn.click(do_login, [li_user, li_pass, li_remember], ENTER_OUT))
-    _after_enter(li_pass.submit(do_login, [li_user, li_pass, li_remember], ENTER_OUT))
-    _after_enter(su_btn.click(do_register, [su_user, su_pass, su_pass2, su_remember], ENTER_OUT))
-    _after_enter(su_pass2.submit(do_register, [su_user, su_pass, su_pass2, su_remember], ENTER_OUT))
-    _after_enter(nav_logout.click(do_logout, [token_in], ENTER_OUT, js=LOGOUT_JS)).then(
-        lambda: (gr.update(visible=True), gr.update(visible=False), gr.update(visible=True), gr.update(visible=False), ""), None,
-        [login_panel, register_panel, login_wrap, landing_col, li_pass], queue=False)
-    _after_enter(token_in.change(do_auto_login, [token_in], ENTER_OUT))
+    _after_enter(li_btn.click(do_login, [li_user, li_pass, li_remember], ENTER_OUT, show_progress="hidden"))
+    _after_enter(li_pass.submit(do_login, [li_user, li_pass, li_remember], ENTER_OUT, show_progress="hidden"))
+    _after_enter(su_btn.click(do_register, [su_user, su_pass, su_pass2, su_remember], ENTER_OUT, show_progress="hidden"))
+    _after_enter(su_pass2.submit(do_register, [su_user, su_pass, su_pass2, su_remember], ENTER_OUT, show_progress="hidden"))
+    _after_enter(nav_logout.click(do_logout, [token_in], ENTER_OUT, js=LOGOUT_JS, show_progress="hidden")).then(
+        lambda: "", None, [li_pass], queue=False, show_progress="hidden")
+    _after_enter(token_in.change(do_auto_login, [token_in], ENTER_OUT, show_progress="hidden"))
     token_out.change(None, token_out, None, js=TOKEN_STORE_JS)
     demo.load(None, None, token_in, js=GET_TOKEN_JS)
 
     # page de présentation -> connexion
-    land_login_btn.click(lambda: (gr.update(visible=False), gr.update(visible=True), gr.update(visible=True), gr.update(visible=False), "", ""), None,
-                         [landing_col, login_wrap, login_panel, register_panel, login_status, register_status], queue=False)
-    back_land.click(lambda: (gr.update(visible=True), gr.update(visible=False)), None, [landing_col, login_wrap], queue=False)
+    # Présentation <-> connexion <-> création de compte : la bascule est faite dans le navigateur (classes ak-auth et
+    # ak-reg sur body, voir AKORI_NAV_JS) pour être instantanée même sur un lien lent ; le serveur vide seulement les messages.
+    land_login_btn.click(lambda: ("", ""), None, [login_status, register_status], queue=False, show_progress="hidden")
 
     # connexion <-> création de compte (sans aller-retour serveur lourd)
-    go_register.click(lambda: (gr.update(visible=False), gr.update(visible=True), "", ""), None,
-                      [login_panel, register_panel, login_status, register_status], queue=False)
-    go_login.click(lambda: (gr.update(visible=True), gr.update(visible=False), "", ""), None,
-                   [login_panel, register_panel, login_status, register_status], queue=False)
-    forgot_btn.click(lambda: "ℹ️ Pour réinitialiser ton mot de passe, contacte l'administrateur d'AKORI.", None, login_status, queue=False)
+    go_register.click(lambda: ("", ""), None, [login_status, register_status], queue=False, show_progress="hidden")
+    go_login.click(lambda: ("", ""), None, [login_status, register_status], queue=False, show_progress="hidden")
+    forgot_btn.click(lambda: "ℹ️ Pour réinitialiser ton mot de passe, contacte l'administrateur d'AKORI.", None, login_status, queue=False, show_progress="hidden")
 
     # onboarding
-    ob_next.click(ob_next_handler, [ob_step, ob_name, ob_level, ob_goal, ob_lang], OB_OUT, queue=False)
-    ob_back.click(ob_back_handler, [ob_step, ob_name], OB_OUT, queue=False)
-    ob_lang.input(lambda v: v, ob_lang, lang_choice, queue=False).then(None, ob_lang, None, js=LANG_APPLY_JS)
-    _after_enter(ob_enter.click(do_enter_app, None, ENTER_OUT))
+    ob_next.click(ob_next_handler, [ob_step, ob_name, ob_level, ob_goal, ob_lang], OB_OUT, queue=False, show_progress="hidden")
+    ob_back.click(ob_back_handler, [ob_step, ob_name], OB_OUT, queue=False, show_progress="hidden")
+    ob_lang.input(lambda v: v, ob_lang, lang_choice, queue=False, show_progress="hidden").then(None, ob_lang, None, js=LANG_APPLY_JS)
+    _after_enter(ob_enter.click(do_enter_app, None, ENTER_OUT, show_progress="hidden"))
 
     # ------------------------------------------------------------ console d'administration
     ADMIN_OUT = [admin_kpis, admin_table, admin_user_sel, admin_log, admin_service, admin_msg]
