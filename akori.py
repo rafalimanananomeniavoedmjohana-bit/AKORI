@@ -9902,7 +9902,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
             admin_back = gr.Button("← Retour à l'application", variant="primary", scale=0, min_width=220)
         admin_kpis = gr.HTML()
         with gr.Tabs(elem_id="admin-tabs"):
-            with gr.Tab("Avant la démo"):
+            with gr.Tab("Diagnostic"):
                 gr.HTML("<div class='dc-intro'><b>Tester en conditions réelles</b><p>À lancer quelques minutes avant de présenter. "
                         "AKORI lit et indexe votre PDF comme à l'envoi, puis fait travailler l'assistant, les flashcards, le quiz, la mindmap "
                         "et le résumé par les mêmes appels Gemini que pendant la démo. Rien n'est préparé ni enregistré : vous créez ensuite "
