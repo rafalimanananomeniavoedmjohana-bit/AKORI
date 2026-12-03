@@ -2350,8 +2350,9 @@ def _multi_search(query, names, per_doc=3, total=None):
   return merged[:total]
 
 
-def repondre_akori_chat_stream(message_str, doc_selectionne, scope="doc"):
-  """Étape lourde : retrieval + Gemini streaming, sans réécrire FAISS."""
+def repondre_akori_chat_stream(message_str, doc_selectionne, scope="doc", journal=True):
+  """Étape lourde : retrieval + Gemini streaming, sans réécrire FAISS.
+  journal=False : réponse préparée à l'avance (vérification avant la démo), hors du journal de révision."""
   if not message_str:
     yield _chat_history_for_ui(doc_selectionne), ""
     return
@@ -2422,7 +2423,7 @@ def repondre_akori_chat_stream(message_str, doc_selectionne, scope="doc"):
       session_usage["requests"] += 1
       _save_history(doc_selectionne)
       _log("chat_cached", detail=f"{doc_selectionne} · {len(item['content'])} car.", total_ms=item["timing"]["total"], rid=rid)
-      _session("chat", doc_selectionne, scope=scope, cached=True, q=message_str[:160])
+      journal and _session("chat", doc_selectionne, scope=scope, cached=True, q=message_str[:160])
       yield _chat_history_for_ui(doc_selectionne), ""
       return
 
@@ -2456,7 +2457,7 @@ def repondre_akori_chat_stream(message_str, doc_selectionne, scope="doc"):
                    "ℹ️ L'information demandée ne figure pas dans le document de cours fourni.")
       _log("chat_refused", detail=f"{doc_selectionne} · sim {best_similarity:.2f} < {MIN_SIMILARITY:.2f}",
            search_ms=round(t_search * 1000), similarity=round(best_similarity, 3), rid=rid)
-      _session("chat", doc_selectionne, scope=scope, refused=True, q=message_str[:160])
+      journal and _session("chat", doc_selectionne, scope=scope, refused=True, q=message_str[:160])
       yield _chat_history_for_ui(doc_selectionne), ""
       return
 
@@ -2572,7 +2573,7 @@ def repondre_akori_chat_stream(message_str, doc_selectionne, scope="doc"):
     session_usage["output_tokens"] += _estimate_tokens(reponse)
     session_usage["requests"] += 1
     _save_history(doc_selectionne)
-    _session("chat", doc_selectionne, scope=scope, ms=round(t_total * 1000), q=message_str[:160])
+    journal and _session("chat", doc_selectionne, scope=scope, ms=round(t_total * 1000), q=message_str[:160])
     _log("chat", detail=f"{doc_selectionne} · {len(reponse)} car. · {_fmt_ms(t_total * 1000)} · {gen_info.get('model', '?')}",
          search_ms=item["timing"]["search"], ttft_ms=item["timing"]["first"], total_ms=item["timing"]["total"],
          similarity=round(best_similarity, 3) if best_similarity is not None else None,
@@ -6652,6 +6653,25 @@ html:root:root:root:root body[data-ak-busy="ob-next"] #ob-next::after, html:root
 @keyframes akspinb { to { transform:rotate(360deg); } }
 @keyframes akokflash { 0% { opacity:0; } 15% { opacity:1; } 75% { opacity:1; } 100% { opacity:0; } }
 html:root:root:root:root body #mod-del { white-space:nowrap!important;word-break:keep-all!important;overflow-wrap:normal!important;min-width:max-content!important;padding-left:.9rem!important;padding-right:.9rem!important; }
+/* Console admin : vérification avant la démo */
+.dc-intro { border:1px solid var(--ak-line);border-radius:16px;background:var(--ak-card);padding:14px 18px;margin-bottom:6px; }
+.dc-intro b { font-size:1.05rem;color:var(--ak-text); } .dc-intro p { margin:6px 0 0;color:var(--ak-muted);line-height:1.5; }
+.demo-check { display:grid;gap:10px;margin-top:6px; }
+.dc-verdict { display:flex;align-items:center;gap:14px;border-radius:16px;padding:14px 18px;border:1px solid var(--ak-line);background:var(--ak-card); }
+.dc-verdict b { display:block;font-size:1.1rem;color:var(--ak-text); } .dc-verdict small { color:var(--ak-muted); }
+.dc-verdict.dc-ok { border-color:rgba(22,163,74,.45);background:linear-gradient(135deg, rgba(22,163,74,.12), transparent 70%); }
+.dc-verdict.dc-warn { border-color:rgba(217,119,6,.45);background:linear-gradient(135deg, rgba(217,119,6,.12), transparent 70%); }
+.dc-verdict.dc-fail { border-color:rgba(220,38,38,.45);background:linear-gradient(135deg, rgba(220,38,38,.12), transparent 70%); }
+.dc-list { display:grid;border:1px solid var(--ak-line);border-radius:16px;background:var(--ak-card);overflow:hidden; }
+.dc-row { display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 16px;animation:akfade .3s ease both; }
+.dc-list .dc-row + .dc-row, .demo-check > .dc-row + .dc-row { border-top:1px solid var(--ak-line); }
+.demo-check > .dc-row { border:1px solid var(--ak-line);border-radius:14px;background:var(--ak-card); }
+.dc-txt b { display:block;color:var(--ak-text);font-weight:650;overflow-wrap:anywhere; } .dc-txt small { display:block;color:var(--ak-muted);margin-top:2px;line-height:1.45; }
+.dc-row em { font-style:normal;font-variant-numeric:tabular-nums;color:var(--ak-muted);font-size:.9rem;white-space:nowrap; }
+.dc-ico { width:28px;height:28px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;background:#94a3b8; }
+.dc-ok .dc-ico { background:#16a34a; } .dc-warn .dc-ico { background:#d97706; } .dc-fail .dc-ico { background:#dc2626; } .dc-info .dc-ico { background:#4f6df5;font-style:italic;font-family:Georgia,serif; }
+.dc-wait .dc-ico { background:transparent;border:3px solid var(--ak-soft);border-top-color:#4f6df5;animation:akspinb .8s linear infinite; }
+.dc-sub { margin:8px 2px 0;font-weight:700;color:var(--ak-text); } .dc-sub span { font-weight:400;color:var(--ak-muted);font-size:.9rem; }
 /* Mes dossiers : carte de suivi de l'envoi en cours (toujours en tête de la grille) */
 .uploading-card { border:1.5px dashed #6d7ff5!important;background:linear-gradient(160deg, rgba(79,109,245,.14), rgba(142,108,244,.06))!important;animation:akupglow 1.8s ease-in-out infinite; }
 .uploading-card .up-status { background:rgba(79,109,245,.18)!important;color:#8ea2ff!important; }
@@ -9101,6 +9121,170 @@ def admin_test_gemini():
     return _admin_pack("\n".join(lines))
 
 
+# ---- vérification avant la démo : tout ce qui peut lâcher pendant une présentation, testé à l'avance
+DEMO_STATES = {"ok": ("✓", "Prêt"), "warn": ("!", "À surveiller"), "fail": ("✕", "À corriger"), "wait": ("", "En cours"), "info": ("i", "Information")}
+
+
+def _demo_row(state, title, detail="", value=""):
+    ico = DEMO_STATES[state][0]
+    return (f"<div class='dc-row dc-{state}'><span class='dc-ico'>{ico}</span>"
+            f"<div class='dc-txt'><b>{_escape_html(title)}</b>{f'<small>{_escape_html(detail)}</small>' if detail else ''}</div>"
+            f"<em>{_escape_html(value)}</em></div>")
+
+
+def _demo_report(rows, questions, done):
+    fails = sum(1 for r in rows if r[0] == "fail") + sum(1 for q in questions if q[0] == "fail")
+    warns = sum(1 for r in rows if r[0] == "warn") + sum(1 for q in questions if q[0] == "warn")
+    if not done:
+        head = "<div class='dc-verdict dc-wait'><span class='dc-ico'></span><div><b>Vérification en cours…</b><small>Chaque point s'affiche dès qu'il est testé.</small></div></div>"
+    elif fails:
+        head = (f"<div class='dc-verdict dc-fail'><span class='dc-ico'>✕</span><div><b>{fails} point(s) à corriger avant la démo</b>"
+                "<small>Corrigez-les puis relancez la vérification.</small></div></div>")
+    elif warns:
+        head = (f"<div class='dc-verdict dc-warn'><span class='dc-ico'>!</span><div><b>Prêt, avec {warns} point(s) à surveiller</b>"
+                "<small>La démo peut avoir lieu ; lisez les remarques ci-dessous.</small></div></div>")
+    else:
+        head = ("<div class='dc-verdict dc-ok'><span class='dc-ico'>✓</span><div><b>Prêt pour la démo</b>"
+                "<small>Les réponses préparées s'afficheront instantanément, même si Gemini est saturé.</small></div></div>")
+    body = "".join(_demo_row(*r) for r in rows)
+    qhtml = ""
+    if questions:
+        qhtml = ("<div class='dc-sub'>Questions préparées <span>(onglet Assistant IA, portée « Ce cours », texte identique)</span></div>"
+                 + "".join(_demo_row(*q) for q in questions))
+    return f"<div class='demo-check'>{head}<div class='dc-list'>{body}</div>{qhtml}</div>"
+
+
+def _demo_prepare_answer(doc, question):
+    """Prépare la réponse d'une question par le vrai chemin de l'assistant (portée « Ce cours ») : elle entre dans le
+    cache des réponses. L'historique du cours et le journal de révision ne sont pas modifiés."""
+    data = documents_db[doc]
+    keep = data["history"]
+    temp = [{"role": "user", "content": question}, {"role": "assistant", "content": "⏳ Génération…"}]
+    data["history"] = temp
+    started = time.monotonic()
+    try:
+        for _ in repondre_akori_chat_stream(question, doc, "doc", journal=False):
+            pass
+    finally:
+        data["history"] = keep
+        _save_history(doc)
+    return temp[-1], time.monotonic() - started
+
+
+def demo_choices(current=None):
+    names = list(documents_db.keys())
+    value = current if current in documents_db else (names[0] if names else None)
+    saved = "\n".join((_space().get("demo_questions") or [])) if _CUR_USER.get() else ""
+    return gr.update(choices=names, value=value), gr.update(value=saved)
+
+
+def admin_demo_check(doc, questions_text):
+    """« Vérifier avant la démo » : clé et modèle Gemini, cours de démo, stockage, contenus de révision,
+    puis préparation des réponses aux questions prévues. Le rapport se remplit au fur et à mesure."""
+    denied = _admin_denied()
+    if denied:
+        yield f"<div class='demo-check'>{_demo_row('fail', denied)}</div>"
+        return
+    rows, qrows = [], []
+    questions = [q.strip() for q in str(questions_text or "").splitlines() if q.strip()][:12]
+    try:
+        space = _space()
+        space["demo_questions"] = questions
+        _space_save(space)
+    except Exception:
+        pass
+    yield _demo_report(rows, qrows, False)
+
+    # 1. Gemini : clé, modèle qui répond, temps de réponse réel
+    if not GEMINI_API_KEY or not GEMINI_KEY_OK:
+        rows.append(("fail", "Clé Gemini", "Aucune clé valide : ajoutez le secret geminiapi (ou GEMINI_API_KEY) dans Colab."))
+    else:
+        info, started, first = {}, time.monotonic(), None
+        try:
+            for _ in _stream_gemini("Réponds uniquement : OK", "Réponds en un mot.", info=info):
+                first = first or time.monotonic()
+            total = time.monotonic() - started
+            retries = len(info.get("errors") or [])
+            state = "ok" if total < 4 and not retries else "warn"
+            detail = f"Premier mot en {_fmt_dur(((first or time.monotonic()) - started) * 1000)}"
+            if retries:
+                detail += f", après {retries} modèle(s) indisponible(s)"
+            rows.append((state, "Gemini répond", detail + ".", info.get("model", "")))
+        except Exception as e:
+            rows.append(("fail", "Gemini ne répond pas", str(e)[:180]))
+    yield _demo_report(rows, qrows, False)
+
+    # 2. Cours de démonstration : présent, index chargé, recherche rapide
+    if not doc or doc not in documents_db:
+        rows.append(("fail", "Cours de la démo", "Choisissez le cours que vous montrerez (liste ci-dessus)."))
+        yield _demo_report(rows, qrows, True)
+        return
+    data = documents_db[doc]
+    title = data.get("title") or doc
+    try:
+        started = time.monotonic()
+        data["vector_db"].similarity_search_with_score(questions[0] if questions else title, k=RETRIEVAL_K)
+        ms = (time.monotonic() - started) * 1000
+        rows.append(("ok" if ms < 3000 else "warn", "Cours indexé et chargé",
+                     f"{doc} · {int(data.get('chunks_count', 0))} passages · recherche en {_fmt_dur(ms)}.", ""))
+    except Exception as e:
+        rows.append(("fail", "Index du cours", f"Impossible de charger l'index : {str(e)[:150]}"))
+    yield _demo_report(rows, qrows, False)
+
+    # 3. Stockage : écriture possible et persistance
+    try:
+        probe = os.path.join(DATA_DIR, f".demo_probe_{os.getpid()}")
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("ok")
+        os.remove(probe)
+        _io_flush(timeout=10)
+        if STORAGE_ON_DRIVE or not os.path.isdir("/content"):
+            rows.append(("ok", "Enregistrement des données", "Écriture vérifiée ; les données sont conservées après un redémarrage."))
+        else:
+            rows.append(("warn", "Enregistrement des données", "Google Drive n'est pas monté : les données de cette session seront perdues au redémarrage de Colab."))
+    except OSError as e:
+        rows.append(("fail", "Enregistrement des données", f"Écriture impossible : {e}"))
+    yield _demo_report(rows, qrows, False)
+
+    # 4. Contenus de révision déjà générés (montrables même sans Gemini)
+    have = [("Flashcards", len(data.get("flashcards") or []) >= MIN_FLASHCARDS),
+            ("Quiz", bool(((data.get("quiz") or {}).get("questions")))),
+            ("Mindmap", bool(data.get("mindmap_cache"))),
+            ("Résumé", bool(data.get("summary_cache")))]
+    missing = [name for name, ok in have if not ok]
+    rows.append(("ok" if not missing else "warn", "Contenus de révision",
+                 "Flashcards, quiz, mindmap et résumé déjà prêts." if not missing
+                 else "À générer avant la démo : " + ", ".join(missing) + " (onglets correspondants).",
+                 f"{len(have) - len(missing)}/4"))
+    yield _demo_report(rows, qrows, False)
+
+    # 5. Réponses préparées : chaque question passe par l'assistant et entre dans le cache
+    if not questions:
+        rows.append(("info", "Questions de la démo", "Aucune question saisie : les réponses seront calculées en direct pendant la démo."))
+    for q in questions:
+        qrows.append(("wait", q, "Préparation…"))
+        yield _demo_report(rows, qrows, False)
+        try:
+            item, secs = _demo_prepare_answer(doc, q)
+            content = str(item.get("content") or "")
+            timing = item.get("timing") or {}
+            if content.startswith("⚠️") or content.startswith("ℹ️ L'IA est momentanément indisponible") or content.startswith("ℹ️ The AI is temporarily"):
+                qrows[-1] = ("fail", q, "Gemini n'a pas répondu : relancez la vérification dans un instant.")
+            elif "ne figure pas dans le document" in content or "not in the provided course" in content:
+                qrows[-1] = ("info", q, "Hors du cours : AKORI répondra que l'information n'y figure pas (pratique pour montrer le refus).")
+            elif len(q.split()) < 3:
+                qrows[-1] = ("warn", q, "Question trop courte pour être gardée en cache : elle sera calculée en direct.")
+            else:
+                src = len(item.get("sources") or [])
+                how = "déjà prête" if timing.get("cached") else f"préparée en {_fmt_dur(secs * 1000)}"
+                qrows[-1] = ("ok", q, f"Réponse {how} · {src} source(s) · affichage instantané pendant la démo.")
+        except Exception as e:
+            qrows[-1] = ("fail", q, f"Erreur : {str(e)[:150]}")
+        yield _demo_report(rows, qrows, False)
+    _log("demo_check", detail=f"{doc} · {len(questions)} question(s)")
+    yield _demo_report(rows, qrows, True)
+
+
 def admin_backup():
     denied = _admin_denied()
     if denied:
@@ -9481,6 +9665,17 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
             admin_back = gr.Button("← Retour à l'application", variant="primary", scale=0, min_width=220)
         admin_kpis = gr.HTML()
         with gr.Tabs(elem_id="admin-tabs"):
+            with gr.Tab("Avant la démo"):
+                gr.HTML("<div class='dc-intro'><b>Vérifier avant la démo</b><p>À lancer quelques minutes avant de présenter. AKORI teste Gemini, "
+                        "le cours que vous montrerez et l'enregistrement des données, puis prépare les réponses aux questions que vous poserez : "
+                        "pendant la démo, elles s'afficheront instantanément, même si Gemini est saturé.</p></div>")
+                with gr.Row(equal_height=False):
+                    demo_doc = gr.Dropdown(label="Cours de la démonstration", choices=[], scale=2, elem_id="demo-doc")
+                    demo_questions = gr.Textbox(label="Questions que vous poserez (une par ligne)", lines=5, max_lines=12, scale=3,
+                                                placeholder="Ex. : Quelle est la différence entre TCP et UDP ?", elem_id="demo-questions",
+                                                info="Posez-les ensuite à l'identique dans l'assistant, portée « Ce cours ».")
+                demo_btn = gr.Button("Lancer la vérification", variant="primary", elem_id="demo-check-btn")
+                demo_report = gr.HTML("", elem_id="demo-report")
             with gr.Tab("Utilisateurs"):
                 with gr.Row(elem_id="admin-list-head"):
                     gr.HTML("<div class='ad-list-title'>Liste des utilisateurs</div>")
@@ -9886,7 +10081,9 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
 
     # ------------------------------------------------------------ console d'administration
     ADMIN_OUT = [admin_kpis, admin_table, admin_user_sel, admin_log, admin_service, admin_msg]
-    nav_admin.click(admin_open, None, [app_view, admin_view] + ADMIN_OUT)
+    nav_admin.click(admin_open, None, [app_view, admin_view] + ADMIN_OUT).then(
+        demo_choices, [doc_selector], [demo_doc, demo_questions], queue=False, show_progress="hidden")
+    demo_btn.click(admin_demo_check, [demo_doc, demo_questions], [demo_report], show_progress="hidden", concurrency_limit=1)
     admin_back.click(lambda: (gr.update(visible=True), gr.update(visible=False)), None, [app_view, admin_view]).then(None, None, None, js=ALIGN_JS)
     admin_refresh_btn.click(admin_refresh, None, ADMIN_OUT)
     admin_btn_toggle.click(admin_toggle_active, [admin_user_sel], ADMIN_OUT)
