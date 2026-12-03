@@ -6650,6 +6650,7 @@ html:root:root:root:root body #li-btn.busy::after, html:root:root:root:root body
 html:root:root:root:root body[data-ak-busy="ob-next"] #ob-next::after, html:root:root:root:root body[data-ak-busy="ob-enter"] #ob-enter::after { content:"";position:absolute;left:50%;top:50%;width:1.2rem;height:1.2rem;margin:-.6rem 0 0 -.6rem;border-radius:50%;
   border:2px solid rgba(31,30,29,.25);border-top-color:#1f1e1d;animation:akspinb .7s linear infinite; }
 @keyframes akspinb { to { transform:rotate(360deg); } }
+@keyframes akokflash { 0% { opacity:0; } 15% { opacity:1; } 75% { opacity:1; } 100% { opacity:0; } }
 html:root:root:root:root body #mod-del { white-space:nowrap!important;word-break:keep-all!important;overflow-wrap:normal!important;min-width:max-content!important;padding-left:.9rem!important;padding-right:.9rem!important; }
 /* Mes dossiers : carte de suivi de l'envoi en cours (toujours en tête de la grille) */
 .uploading-card { border:1.5px dashed #6d7ff5!important;background:linear-gradient(160deg, rgba(79,109,245,.14), rgba(142,108,244,.06))!important;animation:akupglow 1.8s ease-in-out infinite; }
@@ -7894,6 +7895,58 @@ AKORI_NAV_JS = r"""
     wrap.querySelector('.no').focus();
   }, true);
   // Connexion : onglets « Se connecter / Créer un compte » posés sur la carte
+  // Lignes d'état sous les boutons (« ⏳ Construction de la mindmap… », « ✅ 8 flashcards prêtes ! ») :
+  // la progression devient un bouton qui tourne, la réussite un ✓ bref sur ce bouton ; seuls les avertissements
+  // (⚠️) et informations (ℹ️) restent affichés, dans un encadré. Tout passe par une feuille de style générée ici :
+  // Gradio redessine boutons et blocs pendant les requêtes et effacerait des classes posées sur eux.
+  const ST_IDS = ['flash-status', 'quiz-status', 'mm-status', 'oral-status', 'upload-status', 'mod-status', 'prof-status', 'admin-msg'];
+  const lastBtn = new WeakMap();
+  const okUntil = {};
+  const stSheet = document.createElement('style'); stSheet.id = 'ak-status-sheet'; document.head.appendChild(stSheet);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button[id], #add-document-tile');
+    if (!b || !b.id) return;
+    lastBtn.set(b.closest('.tabitem') || document.body, b.id);
+  }, true);
+  const stTidy = () => {
+    const css = [], busy = new Set(), now = Date.now();
+    ST_IDS.forEach((id) => {
+      const box = document.getElementById(id);
+      if (!box) return;
+      const txt = ((box.querySelector('.prose, .md') || {}).textContent || '').trim();
+      // les emojis de tête deviennent des icônes (.ak-ico[data-k]) : on classe d'après l'icône, sinon d'après le texte
+      const ico = box.querySelector('.prose .ak-ico[data-k], .md .ak-ico[data-k]');
+      const k = ico ? ico.dataset.k : '';
+      const lead = txt.replace(/^\(\d+\/\d+\)\s*/, '');
+      const kind = !txt ? 'empty'
+        : (k === 'spin' || /^⏳/.test(lead)) ? 'busy'
+        : (['check', 'refresh', 'target', 'pin', 'sparkle', 'trophy'].includes(k) || /^(✅|🔁|🎯|📌|✓)/.test(lead)) ? 'ok'
+        : (['alert', 'xcircle', 'ban', 'x'].includes(k) || /^(⚠️|❌|⛔)/.test(lead)) ? 'err' : 'info';
+      const bid = lastBtn.get(box.closest('.tabitem') || document.body);
+      if (kind === 'busy' && bid) busy.add(bid);
+      if (kind === 'ok' && box.__akKind !== 'ok' && bid) okUntil[bid] = now + 1400;
+      box.__akKind = kind;
+      if (kind === 'busy' || kind === 'ok' || kind === 'empty') css.push(`#${id}{display:none!important}`);
+      else css.push(`#${id}{display:block!important;margin:.35rem 0!important;padding:.6rem .9rem!important;border-radius:.8rem!important;overflow:hidden!important;`
+        + (kind === 'err' ? 'background:rgba(239,68,68,.1)!important;border:1px solid rgba(239,68,68,.35)!important}' : 'background:rgba(79,109,245,.08)!important;border:1px solid rgba(79,109,245,.25)!important}'));
+    });
+    busy.forEach((id) => css.push(`#${id}{color:transparent!important;-webkit-text-fill-color:transparent!important;pointer-events:none!important;position:relative!important}`
+      + `#${id} *{visibility:hidden!important}#${id}::after{content:"";position:absolute;left:50%;top:50%;width:1.1rem;height:1.1rem;margin:-.55rem 0 0 -.55rem;border-radius:50%;`
+      + `border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:akspinb .7s linear infinite;visibility:visible}`));
+    Object.keys(okUntil).forEach((id) => {
+      if (okUntil[id] < now || busy.has(id)) { delete okUntil[id]; return; }
+      css.push(`#${id}{position:relative!important}#${id}::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;`
+        + `border-radius:inherit;background:#16a34a;color:#fff;-webkit-text-fill-color:#fff;font-weight:800;font-size:1.15em;animation:akokflash 1.4s ease forwards}`);
+    });
+    const text = css.join('\n');
+    if (stSheet.textContent !== text) stSheet.textContent = text;
+  };
+  let stQueued = false;
+  new MutationObserver(() => { if (!stQueued) { stQueued = true; requestAnimationFrame(() => { stQueued = false; stTidy(); }); } })
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+  window.setInterval(stTidy, 400);   // fin du ✓ et filet de sécurité
+  stTidy();
+
   // Bascules instantanées (aucun aller-retour serveur) : présentation <-> connexion, connexion <-> création de compte
   document.addEventListener('click', (event) => {
     const el = event.target.closest && event.target.closest('.auth-tab, #go-register, #go-login, #back-land, #nav-logout');
@@ -9200,7 +9253,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
 
                     with gr.Tab("Flashcards", id="flashcards"):
                         with gr.Row(elem_classes="ak-toolbar"):
-                            generate_flash = gr.Button("✦ Générer les flashcards", variant="primary", scale=0, min_width=230)
+                            generate_flash = gr.Button("✦ Générer les flashcards", variant="primary", scale=0, min_width=230, elem_id="flash-gen")
                             flash_status = gr.Markdown("", elem_id="flash-status")
                         flash_view = gr.HTML(flashcard_view([], 0, False))
                         with gr.Row(visible=False, elem_classes="ak-toolbar") as flash_actions:
@@ -9210,9 +9263,9 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
 
                     with gr.Tab("Quiz / QCM", id="quiz"):
                         with gr.Row(elem_classes="ak-toolbar"):
-                            generate_quiz_btn = gr.Button("✦ Générer le quiz", variant="primary", scale=0, min_width=200)
+                            generate_quiz_btn = gr.Button("✦ Générer le quiz", variant="primary", scale=0, min_width=200, elem_id="quiz-gen")
                             quiz_restart = gr.Button("🔁 Rejouer", scale=0, min_width=130)
-                            quiz_status = gr.Markdown("")
+                            quiz_status = gr.Markdown("", elem_id="quiz-status")
                         quiz_view_box = gr.HTML(quiz_view([], 0))
                         quiz_choice = gr.Radio(
                             choices=[], label="Choisissez votre réponse", container=False,
