@@ -6671,6 +6671,7 @@ html:root:root:root:root body #mod-del { white-space:nowrap!important;word-break
 .dc-ico { width:28px;height:28px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;background:#94a3b8; }
 .dc-ok .dc-ico { background:#16a34a; } .dc-warn .dc-ico { background:#d97706; } .dc-fail .dc-ico { background:#dc2626; } .dc-info .dc-ico { background:#4f6df5;font-style:italic;font-family:Georgia,serif; }
 .dc-wait .dc-ico { background:transparent;border:3px solid var(--ak-soft);border-top-color:#4f6df5;animation:akspinb .8s linear infinite; }
+.dc-course { padding:0 4px;color:var(--ak-muted);font-size:.92rem; } .dc-course b { color:var(--ak-text); }
 .dc-sub { margin:8px 2px 0;font-weight:700;color:var(--ak-text); } .dc-sub span { font-weight:400;color:var(--ak-muted);font-size:.9rem; }
 /* Mes dossiers : carte de suivi de l'envoi en cours (toujours en tête de la grille) */
 .uploading-card { border:1.5px dashed #6d7ff5!important;background:linear-gradient(160deg, rgba(79,109,245,.14), rgba(142,108,244,.06))!important;animation:akupglow 1.8s ease-in-out infinite; }
@@ -9132,7 +9133,7 @@ def _demo_row(state, title, detail="", value=""):
             f"<em>{_escape_html(value)}</em></div>")
 
 
-def _demo_report(rows, questions, done):
+def _demo_report(rows, questions, done, doc=""):
     fails = sum(1 for r in rows if r[0] == "fail") + sum(1 for q in questions if q[0] == "fail")
     warns = sum(1 for r in rows if r[0] == "warn") + sum(1 for q in questions if q[0] == "warn")
     if not done:
@@ -9151,7 +9152,8 @@ def _demo_report(rows, questions, done):
     if questions:
         qhtml = ("<div class='dc-sub'>Questions préparées <span>(onglet Assistant IA, portée « Ce cours », texte identique)</span></div>"
                  + "".join(_demo_row(*q) for q in questions))
-    return f"<div class='demo-check'>{head}<div class='dc-list'>{body}</div>{qhtml}</div>"
+    course = f"<div class='dc-course'>Cours vérifié : <b>{_escape_html(doc)}</b> · devenu le cours actif de l'application</div>" if doc and done else ""
+    return f"<div class='demo-check'>{head}{course}<div class='dc-list'>{body}</div>{qhtml}</div>"
 
 
 def _demo_prepare_answer(doc, question):
@@ -9183,7 +9185,7 @@ def admin_demo_check(doc, questions_text):
     puis préparation des réponses aux questions prévues. Le rapport se remplit au fur et à mesure."""
     denied = _admin_denied()
     if denied:
-        yield f"<div class='demo-check'>{_demo_row('fail', denied)}</div>"
+        yield f"<div class='demo-check'>{_demo_row('fail', denied)}</div>", gr.update()
         return
     rows, qrows = [], []
     questions = [q.strip() for q in str(questions_text or "").splitlines() if q.strip()][:12]
@@ -9193,7 +9195,7 @@ def admin_demo_check(doc, questions_text):
         _space_save(space)
     except Exception:
         pass
-    yield _demo_report(rows, qrows, False)
+    yield _demo_report(rows, qrows, False), gr.update()
 
     # 1. Gemini : clé, modèle qui répond, temps de réponse réel
     if not GEMINI_API_KEY or not GEMINI_KEY_OK:
@@ -9212,12 +9214,12 @@ def admin_demo_check(doc, questions_text):
             rows.append((state, "Gemini répond", detail + ".", info.get("model", "")))
         except Exception as e:
             rows.append(("fail", "Gemini ne répond pas", str(e)[:180]))
-    yield _demo_report(rows, qrows, False)
+    yield _demo_report(rows, qrows, False), gr.update()
 
     # 2. Cours de démonstration : présent, index chargé, recherche rapide
     if not doc or doc not in documents_db:
         rows.append(("fail", "Cours de la démo", "Choisissez le cours que vous montrerez (liste ci-dessus)."))
-        yield _demo_report(rows, qrows, True)
+        yield _demo_report(rows, qrows, True), gr.update()
         return
     data = documents_db[doc]
     title = data.get("title") or doc
@@ -9229,7 +9231,7 @@ def admin_demo_check(doc, questions_text):
                      f"{doc} · {int(data.get('chunks_count', 0))} passages · recherche en {_fmt_dur(ms)}.", ""))
     except Exception as e:
         rows.append(("fail", "Index du cours", f"Impossible de charger l'index : {str(e)[:150]}"))
-    yield _demo_report(rows, qrows, False)
+    yield _demo_report(rows, qrows, False), gr.update()
 
     # 3. Stockage : écriture possible et persistance
     try:
@@ -9244,7 +9246,7 @@ def admin_demo_check(doc, questions_text):
             rows.append(("warn", "Enregistrement des données", "Google Drive n'est pas monté : les données de cette session seront perdues au redémarrage de Colab."))
     except OSError as e:
         rows.append(("fail", "Enregistrement des données", f"Écriture impossible : {e}"))
-    yield _demo_report(rows, qrows, False)
+    yield _demo_report(rows, qrows, False), gr.update()
 
     # 4. Contenus de révision déjà générés (montrables même sans Gemini)
     have = [("Flashcards", len(data.get("flashcards") or []) >= MIN_FLASHCARDS),
@@ -9256,14 +9258,14 @@ def admin_demo_check(doc, questions_text):
                  "Flashcards, quiz, mindmap et résumé déjà prêts." if not missing
                  else "À générer avant la démo : " + ", ".join(missing) + " (onglets correspondants).",
                  f"{len(have) - len(missing)}/4"))
-    yield _demo_report(rows, qrows, False)
+    yield _demo_report(rows, qrows, False), gr.update()
 
     # 5. Réponses préparées : chaque question passe par l'assistant et entre dans le cache
     if not questions:
         rows.append(("info", "Questions de la démo", "Aucune question saisie : les réponses seront calculées en direct pendant la démo."))
     for q in questions:
         qrows.append(("wait", q, "Préparation…"))
-        yield _demo_report(rows, qrows, False)
+        yield _demo_report(rows, qrows, False), gr.update()
         try:
             item, secs = _demo_prepare_answer(doc, q)
             content = str(item.get("content") or "")
@@ -9280,9 +9282,10 @@ def admin_demo_check(doc, questions_text):
                 qrows[-1] = ("ok", q, f"Réponse {how} · {src} source(s) · affichage instantané pendant la démo.")
         except Exception as e:
             qrows[-1] = ("fail", q, f"Erreur : {str(e)[:150]}")
-        yield _demo_report(rows, qrows, False)
+        yield _demo_report(rows, qrows, False), gr.update()
     _log("demo_check", detail=f"{doc} · {len(questions)} question(s)")
-    yield _demo_report(rows, qrows, True)
+    # le cours vérifié devient le cours actif : l'assistant interrogera ce cours et retrouvera les réponses préparées
+    yield _demo_report(rows, qrows, True, doc), gr.update(value=doc)
 
 
 def admin_backup():
@@ -10083,7 +10086,10 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
     ADMIN_OUT = [admin_kpis, admin_table, admin_user_sel, admin_log, admin_service, admin_msg]
     nav_admin.click(admin_open, None, [app_view, admin_view] + ADMIN_OUT).then(
         demo_choices, [doc_selector], [demo_doc, demo_questions], queue=False, show_progress="hidden")
-    demo_btn.click(admin_demo_check, [demo_doc, demo_questions], [demo_report], show_progress="hidden", concurrency_limit=1)
+    demo_btn.click(admin_demo_check, [demo_doc, demo_questions], [demo_report, doc_selector], show_progress="hidden", concurrency_limit=1)
+    # changer de cours rend l'ancien rapport caduc
+    demo_doc.input(lambda d: f"<div class='demo-check'>{_demo_row('info', 'Cours changé', f'Relancez la vérification pour « {d} ».')}</div>" if d else "",
+                   [demo_doc], [demo_report], queue=False, show_progress="hidden")
     admin_back.click(lambda: (gr.update(visible=True), gr.update(visible=False)), None, [app_view, admin_view]).then(None, None, None, js=ALIGN_JS)
     admin_refresh_btn.click(admin_refresh, None, ADMIN_OUT)
     admin_btn_toggle.click(admin_toggle_active, [admin_user_sel], ADMIN_OUT)
