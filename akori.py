@@ -990,6 +990,7 @@ def _doc_metadata(filename, data):
       "file_size": int(data.get("file_size", 0)),
       "content_hash": data.get("content_hash", ""),
       "added_at": data.get("added_at", ""),
+      "uploaded_at": data.get("uploaded_at", ""),
       "answer_cache": data.get("answer_cache", {}),
       "module": data.get("module", ""),
       "oral_bank": data.get("oral_bank", []),
@@ -1088,6 +1089,7 @@ def _load_user_documents(key):
           "file_size": int(metadata.get("file_size", 0)),
           "content_hash": metadata.get("content_hash", ""),
           "added_at": metadata.get("added_at", ""),
+          "uploaded_at": metadata.get("uploaded_at", ""),
           "progress": metadata.get("progress", {"flashcards": {}, "quiz_attempts": []}),
           "flashcards": metadata.get("flashcards", []),
           "flash_index": int(metadata.get("flash_index", 0)),
@@ -2036,6 +2038,7 @@ def indexer_pdf_stream(file_path):
         "file_size": size,
         "content_hash": content_hash,
         "added_at": (previous or {}).get("added_at") if same_name and (previous or {}).get("added_at") else datetime.now().isoformat(timespec="seconds"),
+        "uploaded_at": datetime.now().isoformat(timespec="seconds"),   # dernier envoi (un PDF renvoyé remonte en tête)
     }
     yield ("status", "⏳ Enregistrement…")
     _save_document(filename)
@@ -2692,13 +2695,31 @@ def documents_html_v12(active_doc=None):
     return "<div class='folder-grid'>" + "".join(_course_card_html(n, d, n == active_doc) for n, d in documents_db.items()) + "</div>"
 
 
-def documents_html_v16(active_doc=None):
-    if not documents_db:
+def _docs_by_recent():
+    """Cours du plus récemment envoyé au plus ancien (un PDF renvoyé remonte en tête)."""
+    order = {name: i for i, name in enumerate(documents_db)}
+    return sorted(documents_db.items(),
+                  key=lambda kv: (kv[1].get("uploaded_at") or kv[1].get("added_at") or "", order[kv[0]]), reverse=True)
+
+
+def _uploading_card_html(name, message=""):
+    """Carte affichée en tête de la grille pendant l'envoi et l'indexation d'un PDF."""
+    msg = re.sub(r"^[⏳✅⚠️ℹ️\s]+", "", str(message or "")).strip() or "Analyse du PDF…"
+    return (f"<div class='folder-card uploading-card' aria-live='polite'><div class='folder-card-top'><div class='pdf-icon'>PDF</div>"
+            f"<div class='folder-card-name' title='{_escape_html(name)}'>{_escape_html(name)}</div>"
+            f"<span class='folder-status up-status'>Indexation…</span></div>"
+            f"<div class='up-bar'><i></i></div><div class='folder-card-meta up-msg'>{_escape_html(msg)}</div></div>")
+
+
+def documents_html_v16(active_doc=None, uploading=None):
+    """Grille des cours. uploading = (nom, message) : carte de suivi de l'envoi en cours, placée en premier."""
+    cards = [_course_card_html(name, data, name == active_doc)
+             for name, data in _docs_by_recent() if not (uploading and name == uploading[0])]
+    if uploading:
+        cards.insert(0, _uploading_card_html(*uploading))
+    if not cards:
         return mascot_note("wave", "Aucun document pour le moment.", "Ajoutez votre premier PDF pour commencer.")
-    return "<div class='folder-grid'>" + "".join(
-        _course_card_html(name, data, name == active_doc)
-        for name, data in documents_db.items()
-    ) + "</div>"
+    return "<div class='folder-grid'>" + "".join(cards) + "</div>"
 
 
 def dashboard_html(active_doc=None):
@@ -6629,14 +6650,24 @@ html:root:root:root:root body #li-btn.busy::after, html:root:root:root:root body
 html:root:root:root:root body[data-ak-busy="ob-next"] #ob-next::after, html:root:root:root:root body[data-ak-busy="ob-enter"] #ob-enter::after { content:"";position:absolute;left:50%;top:50%;width:1.2rem;height:1.2rem;margin:-.6rem 0 0 -.6rem;border-radius:50%;
   border:2px solid rgba(31,30,29,.25);border-top-color:#1f1e1d;animation:akspinb .7s linear infinite; }
 @keyframes akspinb { to { transform:rotate(360deg); } }
+html:root:root:root:root body #mod-del { white-space:nowrap!important;word-break:keep-all!important;overflow-wrap:normal!important;min-width:max-content!important;padding-left:.9rem!important;padding-right:.9rem!important; }
+/* Mes dossiers : carte de suivi de l'envoi en cours (toujours en tête de la grille) */
+.uploading-card { border:1.5px dashed #6d7ff5!important;background:linear-gradient(160deg, rgba(79,109,245,.14), rgba(142,108,244,.06))!important;animation:akupglow 1.8s ease-in-out infinite; }
+.uploading-card .up-status { background:rgba(79,109,245,.18)!important;color:#8ea2ff!important; }
+.uploading-card .up-bar { height:6px;border-radius:99px;background:rgba(127,140,200,.2);overflow:hidden;margin:10px 0 8px; }
+.uploading-card .up-bar i { display:block;height:100%;width:40%;border-radius:99px;background:linear-gradient(90deg,#4f6df5,#8e6cf4);animation:akupbar 1.2s ease-in-out infinite; }
+.uploading-card .up-msg { color:var(--ak-text)!important;font-weight:600; }
+@keyframes akupbar { 0% { transform:translateX(-100%); } 100% { transform:translateX(260%); } }
+@keyframes akupglow { 0%,100% { box-shadow:0 0 0 0 rgba(79,109,245,0); } 50% { box-shadow:0 0 0 4px rgba(79,109,245,.18); } }
+@media (prefers-reduced-motion: reduce) { .uploading-card, .uploading-card .up-bar i { animation:none; } }
 /* Connexion : vues basculées par le navigateur (body.ak-auth, body.ak-reg) */
 html:root:root:root:root body:not(.ak-auth) #login-wrap, html:root:root:root:root body.ak-auth #landing,
 html:root:root:root:root body:not(.ak-reg) #register-panel, html:root:root:root:root body.ak-reg #login-panel { display:none!important; }
 /* Indicateurs de chargement de Gradio : encadré « 0.4s » posé sur chaque composant mis à jour et voile à 20 %.
    Sur un lien gradio.live (latence réseau), ils recouvrent titres et cartes à chaque clic. AKORI affiche ses propres
-   attentes (bouton qui tourne, messages « ⏳ »), donc on les masque partout ; seul le mode « minimal » reste visible.
+   attentes (bouton qui tourne, messages « ⏳ », carte d'indexation), donc on les masque partout, mode « minimal » compris.
    Sélecteurs indépendants de la version de Gradio (data-testid stable, pas de classes svelte-…). */
-html:root:root:root:root body .gradio-container [data-testid="status-tracker"]:not(.minimal) { display:none!important; }
+html:root:root:root:root body .gradio-container [data-testid="status-tracker"] { display:none!important; }
 html:root:root:root:root body .gradio-container .pending:not(.message):not([class*="message"]) { opacity:1!important;animation:none!important; }
 html:root:root:root:root body .auth-status:not(:has(.prose *:not(:empty))) { min-height:0!important; }
 html:root:root:root:root body.m-mode #login-wrap { padding:0 .25rem!important; }
@@ -9133,6 +9164,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
                                 with gr.Row(elem_id="upload-opts"):
                                     upload_title = gr.Textbox(label="Titre du cours (facultatif)", placeholder="Ex. : Réseaux — Chapitre 2", scale=3, min_width=200, elem_id="upload-title")
                                     upload_mod = gr.Dropdown(label="Ranger dans le module", choices=_module_choices(), value="", scale=2, min_width=160, elem_id="upload-mod")
+                                upload_status = gr.Markdown("", elem_id="upload-status")   # au-dessus des cartes : suivi visible pendant l'envoi
                                 with gr.Row(elem_id="documents-row", equal_height=True):
                                     docs_html = gr.HTML(documents_html_v16(doc_selector.value), scale=3)
                                     pdf_input = gr.UploadButton(
@@ -9143,7 +9175,6 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
                                         elem_id="add-document-tile",
                                         scale=1,
                                     )
-                                upload_status = gr.Markdown("", elem_id="upload-status")
                                 course_info = gr.HTML(course_overview_html(doc_selector.value), elem_classes="akori-hidden")
                                 del_doc_box = gr.Textbox(elem_id="del-doc-box", elem_classes="akori-hidden", show_label=False, container=False)
                                 del_doc_btn = gr.Button("del", elem_id="del-doc-btn", elem_classes="akori-hidden")
@@ -9467,13 +9498,21 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
                 yield (err,) + tuple([gr.update()] * (10 + REVISION_N))
                 continue
             last = None
+            fname = os.path.basename(f)
+            prefix = f"({n}/{total}) " if total > 1 else ""
+            yield ((f"⏳ {prefix}Analyse de « {fname} »…", gr.update(), documents_html_v16(None, (fname, prefix + "Analyse du PDF…")))
+                   + tuple([gr.update()] * (7 + REVISION_N)) + (gr.update(),))
             for out in upload_and_refresh(f, lang):
                 last = out
                 msg = out[0] if isinstance(out[0], str) else ""
                 if total > 1 and isinstance(out[0], str):
                     out = (f"({n}/{total}) {msg}",) + tuple(out[1:])
+                if not isinstance(out[2], str):   # indexation en cours : la carte de suivi reste en tête de la grille
+                    out = out[:2] + (documents_html_v16(None, (fname, prefix + msg)),) + tuple(out[3:])
                 yield out + (gr.update(),)
             sel = os.path.basename(f)
+            if sel not in documents_db:   # échec : on retire la carte de suivi
+                yield (gr.update(), gr.update(), documents_html_v16(None)) + tuple([gr.update()] * (7 + REVISION_N)) + (gr.update(),)
             if sel and sel in documents_db:
                 done.append(sel)
                 changed = False
@@ -9624,7 +9663,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
         flashcard_generate_handler,
         inputs=[doc_selector, lang_choice],
         outputs=[flashcards_state, flash_index, flash_revealed, flash_view, flash_status, flash_actions, generate_flash],
-        show_progress="minimal",
+        show_progress="hidden",
         concurrency_limit=1,
     )
     flash_reveal.click(
@@ -9652,7 +9691,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
     quiz_outputs = [quiz_state, quiz_index, quiz_validated, quiz_view_box, quiz_status, quiz_choice, quiz_answers, quiz_next]
     generate_quiz_btn.click(
         lambda: "⏳ Génération du quiz…", outputs=[quiz_status], queue=False
-    ).then(quiz_generate_handler, inputs=[doc_selector, lang_choice], outputs=quiz_outputs, show_progress="minimal")
+    ).then(quiz_generate_handler, inputs=[doc_selector, lang_choice], outputs=quiz_outputs, show_progress="hidden")
     quiz_restart.click(quiz_restart_handler, inputs=[quiz_state, doc_selector], outputs=quiz_outputs, queue=False)
     quiz_pick_btn.click(
         quiz_validate_handler,
