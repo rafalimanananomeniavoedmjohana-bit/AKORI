@@ -6661,6 +6661,43 @@ html:root:root:root:root body #mod-del { white-space:nowrap!important;word-break
 @keyframes akupbar { 0% { transform:translateX(-100%); } 100% { transform:translateX(260%); } }
 @keyframes akupglow { 0%,100% { box-shadow:0 0 0 0 rgba(79,109,245,0); } 50% { box-shadow:0 0 0 4px rgba(79,109,245,.18); } }
 @media (prefers-reduced-motion: reduce) { .uploading-card, .uploading-card .up-bar i { animation:none; } }
+/* Accueil : une étape visible à la fois (body[data-ob]), sans aller-retour serveur */
+html:root:root:root:root body #onboarding-view .ob-panel { display:none!important; }
+html:root:root:root:root body:not([data-ob]) #onboarding-view #ob-s1, html:root:root:root:root body[data-ob="1"] #onboarding-view #ob-s1,
+html:root:root:root:root body[data-ob="2"] #onboarding-view #ob-s2, html:root:root:root:root body[data-ob="3"] #onboarding-view #ob-s3,
+html:root:root:root:root body[data-ob="4"] #onboarding-view #ob-s4 { display:flex!important;animation:akobin .28s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes akobin { from { opacity:0;transform:translateY(8px); } to { opacity:1;transform:none; } }
+html:root:root:root:root body[data-ob="4"] #ob-next, html:root:root:root:root body:not([data-ob="4"]) #ob-enter,
+html:root:root:root:root body:not([data-ob]) #ob-back, html:root:root:root:root body[data-ob="1"] #ob-back { display:none!important; }
+/* Accueil : palette de la page de connexion (gris chauds), plus aucun fond bleu */
+html:root:root:root:root body:has(#onboarding-view), html:root:root:root:root body:has(#onboarding-view) .gradio-container { background:#1f1e1d!important; }
+html:root:root:root:root body #onboarding-view .block, html:root:root:root:root body #onboarding-view .form, html:root:root:root:root body #onboarding-view fieldset,
+html:root:root:root:root body #onboarding-view .wrap, html:root:root:root:root body #onboarding-view .container, html:root:root:root:root body #onboarding-view .input-container,
+html:root:root:root:root body #onboarding-view .column, html:root:root:root:root body #onboarding-view .prose, html:root:root:root:root body #onboarding-view .html-container {
+  background:transparent!important;border-color:transparent!important;box-shadow:none!important; }
+html:root:root:root:root body #onboarding-view .auth-title h1, html:root:root:root:root body #onboarding-view .ob-done h1, html:root:root:root:root body #onboarding-view .auth-brand span { color:#faf9f5!important;-webkit-text-fill-color:#faf9f5!important; }
+html:root:root:root:root body #onboarding-view .auth-title h1 { text-wrap:balance; }
+html:root:root:root:root body #onboarding-view .auth-title p, html:root:root:root:root body #onboarding-view .ob-done p { color:#a3a19b!important;-webkit-text-fill-color:#a3a19b!important; }
+html:root:root:root:root body #onboarding-view label > span, html:root:root:root:root body #onboarding-view legend, html:root:root:root:root body #onboarding-view .block-title,
+html:root:root:root:root body #onboarding-view [data-testid="block-info"] { color:#e8e6e1!important;-webkit-text-fill-color:#e8e6e1!important;background:transparent!important; }
+html:root:root:root:root body #onboarding-view input[type="text"], html:root:root:root:root body #onboarding-view textarea {
+  background:#262624!important;border:1px solid #3d3d3a!important;border-radius:14px!important;color:#faf9f5!important;-webkit-text-fill-color:#faf9f5!important;box-shadow:none!important; }
+html:root:root:root:root body #onboarding-view input[type="text"]:focus, html:root:root:root:root body #onboarding-view textarea:focus { border-color:#8a8780!important;outline:none!important; }
+html:root:root:root:root body #onboarding-view input::placeholder, html:root:root:root:root body #onboarding-view textarea::placeholder { color:#75736d!important;-webkit-text-fill-color:#75736d!important; }
+html:root:root:root:root body #onboarding-view .ob-cards .wrap > label { background:#262624!important;border:1px solid #3d3d3a!important;transition:border-color .15s ease,background .15s ease,transform .15s ease; }
+html:root:root:root:root body #onboarding-view .ob-cards .wrap > label:hover { border-color:#5c5a55!important;background:#2b2a28!important; }
+html:root:root:root:root body #onboarding-view .ob-cards .wrap > label:has(input:checked) { border-color:#faf9f5!important;background:#302f2c!important; }
+html:root:root:root:root body #onboarding-view .ob-cards .wrap > label span { color:#a3a19b!important;-webkit-text-fill-color:#a3a19b!important; }
+html:root:root:root:root body #onboarding-view .ob-cards .wrap > label span::first-line { color:#faf9f5;-webkit-text-fill-color:#faf9f5; }
+html:root:root:root:root body #onboarding-view .ob-cards .wrap > label span.ak-ico { display:inline-flex!important;vertical-align:-.15em;margin-right:.55em;color:#d8d6d0!important;-webkit-text-fill-color:currentColor!important; }
+html:root:root:root:root body #onboarding-view .ob-progress span { background:#3d3d3a!important;transition:background .25s ease; }
+html:root:root:root:root body #onboarding-view .ob-progress span.on { background:#faf9f5!important; }
+html:root:root:root:root body #ob-next, html:root:root:root:root body #ob-enter { background:#faf9f5!important;color:#1f1e1d!important;-webkit-text-fill-color:#1f1e1d!important;border:0!important; }
+html:root:root:root:root body #ob-next:hover, html:root:root:root:root body #ob-enter:hover { background:#ffffff!important; }
+html:root:root:root:root body #ob-back { background:transparent!important;border:1px solid #3d3d3a!important;color:#e8e6e1!important;-webkit-text-fill-color:#e8e6e1!important; }
+html:root:root:root:root body #ob-back:hover { border-color:#5c5a55!important; }
+html:root:root:root:root body #onboarding-view .ob-rocket { background:#262624!important;border:1px solid #3d3d3a!important; }
+.ob-msg { display:none;text-align:center;color:#f0a39a;font-weight:600;font-size:14px;margin:2px 0 4px; } .ob-msg.on { display:block; }
 /* Connexion : vues basculées par le navigateur (body.ak-auth, body.ak-reg) */
 html:root:root:root:root body:not(.ak-auth) #login-wrap, html:root:root:root:root body.ak-auth #landing,
 html:root:root:root:root body:not(.ak-reg) #register-panel, html:root:root:root:root body.ak-reg #login-panel { display:none!important; }
@@ -7947,6 +7984,43 @@ AKORI_NAV_JS = r"""
   window.setInterval(stTidy, 400);   // fin du ✓ et filet de sécurité
   stTidy();
 
+  // Accueil en 4 étapes (prénom et niveau, objectif, langue, prêt) : tout se passe dans le navigateur.
+  // Le serveur n'est appelé qu'une fois, par « Accéder à AKORI », pour enregistrer le profil.
+  const obStep = () => +(document.body.getAttribute('data-ob') || 1);
+  const obName = () => ((document.querySelector('#ob-name input, #ob-name textarea') || {}).value || '').trim();
+  const obMsg = (txt) => { const m = document.getElementById('ob-msg'); if (m) { m.textContent = txt; m.classList.toggle('on', !!txt); } };
+  const obGo = (n) => {
+    document.body.setAttribute('data-ob', String(n));
+    document.querySelectorAll('#ob-progress .ob-progress span').forEach((b, i) => b.classList.toggle('on', i < n));
+    obMsg('');
+    if (n === 4) { const t = document.getElementById('ob-done-title'); if (t) t.textContent = `C'est parti ${obName()} !`; }
+    const v = document.getElementById('onboarding-view'); if (v) v.scrollIntoView({ block: 'start' });
+  };
+  document.addEventListener('click', (e) => {
+    const next = e.target.closest && e.target.closest('#ob-next');
+    const back = e.target.closest && e.target.closest('#ob-back');
+    if (!next && !back) return;
+    const s = obStep();
+    if (back) { obGo(Math.max(1, s - 1)); return; }
+    if (s === 1) {
+      if (!obName() || !document.querySelector('#ob-level input:checked')) { obMsg('⚠️ Entre ton prénom et choisis ton niveau.'); return; }
+      if (obName().length > 40) { obMsg('⚠️ Ton prénom est trop long (40 caractères maximum).'); return; }
+    }
+    if (s === 2 && !document.querySelector('#ob-goal input:checked')) { obMsg('⚠️ Choisis ton objectif principal.'); return; }
+    obGo(Math.min(4, s + 1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.closest && e.target.closest('#ob-name')) { e.preventDefault(); const b = document.getElementById('ob-next'); if (b) b.click(); }
+  });
+  document.addEventListener('change', (e) => { if (e.target.closest && e.target.closest('#onboarding-view')) obMsg(''); });
+  let obWasOpen = false;
+  window.setInterval(() => {   // l'accueil repart de l'étape 1 à chaque ouverture
+    const v = document.getElementById('onboarding-view');
+    const open = !!(v && v.offsetParent !== null);
+    if (open && !obWasOpen) obGo(1);
+    obWasOpen = open;
+  }, 200);
+
   // Bascules instantanées (aucun aller-retour serveur) : présentation <-> connexion, connexion <-> création de compte
   document.addEventListener('click', (event) => {
     const el = event.target.closest && event.target.closest('.auth-tab, #go-register, #go-login, #back-land, #nav-logout');
@@ -7963,7 +8037,7 @@ AKORI_NAV_JS = r"""
   });
   // Bouton « Continuer » : indicateur d'attente dans le bouton, jusqu'à la réponse
   document.addEventListener('click', (event) => {
-    const btn = event.target.closest && event.target.closest('#li-btn, #su-btn, #ob-next, #ob-back, #ob-enter');
+    const btn = event.target.closest && event.target.closest('#li-btn, #su-btn, #ob-enter');
     if (!btn) return;
     if (btn.id.startsWith('ob-')) {
       // ces boutons sont redessinés par Gradio pendant la requête : l'état d'attente est porté par body
@@ -8581,42 +8655,20 @@ def _ob_progress_html(step):
     return "<div class='ob-progress'>" + "".join(f"<span class='{'on' if i <= step else ''}'></span>" for i in range(1, 5)) + "</div>"
 
 
-def _ob_state(step, error="", name=""):
-    done = (f"<div class='ob-done'><div class='ob-rocket'>🚀</div><h1>C'est parti {_escape_html(name)} !</h1>"
-            "<p>Ton espace est prêt. Importe ton premier cours en PDF et laisse AKORI générer tes flashcards, quiz et résumés.</p></div>")
-    return (step, gr.update(visible=step == 1), gr.update(visible=step == 2), gr.update(visible=step == 3),
-            gr.update(visible=step == 4), _ob_progress_html(step), gr.update(visible=step < 4),
-            gr.update(visible=step == 4), gr.update(visible=step > 1), error, done if step == 4 else "")
-
-
-def ob_next_handler(step, name, level, goal, lang):
-    step = int(step or 1)
-    name = str(name or "").strip()
-    if step == 1:
-        if not name or not level:
-            return _ob_state(1, "⚠️ Entre ton prénom et choisis ton niveau.")
-        if len(name) > 40:
-            return _ob_state(1, "⚠️ Ton prénom est trop long (40 caractères maximum).")
-        return _ob_state(2)
-    if step == 2:
-        if not goal:
-            return _ob_state(2, "⚠️ Choisis ton objectif principal.")
-        return _ob_state(3)
-    if step == 3:
-        user = _CUR_USER.get()
-        if user:
-            _save_profile(user, name=name, level=level, goal=goal, lang="en" if _lang_code(lang) == "en" else "fr", onboarded=True)
-            _log("onboarded", user, f"{level} · {goal}")
-        return _ob_state(4, name=name)
-    return _ob_state(4, name=name)
-
-
-def ob_back_handler(step, name):
-    return _ob_state(max(1, int(step or 1) - 1), name=str(name or "").strip())
+def ob_finish(name, level, goal, lang, request: gr.Request):
+    """« Accéder à AKORI » : les étapes ont été vérifiées dans le navigateur ; on enregistre le profil puis on ouvre l'appli."""
+    key = _session_user(request)
+    if key:
+        levels, goals = {v for _, v in OB_LEVELS}, {v for _, v in OB_GOALS}
+        _save_profile(key, name=str(name or "").strip()[:40], level=level if level in levels else None,
+                      goal=goal if goal in goals else None, lang="en" if _lang_code(lang) == "en" else "fr", onboarded=True)
+        _log("onboarded", key, f"{level} · {goal}")
+    return _views_for(key) if key else _views_for(None)
 
 
 def ob_reset():
-    return (*_ob_state(1), "", None, None, "Français")
+    """Après une connexion : formulaire d'accueil vidé (l'étape revient à 1 côté navigateur)."""
+    return "", None, None, "Français", ""
 
 
 _SESSION_SEEN = {}   # session_hash -> dernier passage (purge des sessions inactives)
@@ -9153,24 +9205,28 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
     ob_step = gr.State(1)
     with gr.Column(visible=False, elem_id="onboarding-view", elem_classes="akori-dark-page") as onboarding_view:
         gr.HTML(f"<div class='auth-brand'><img class='brand-logo' src='{LOGO_DATA_URI}' alt='AKORI'><span>AKORI</span></div>")
-        ob_progress = gr.HTML(_ob_progress_html(1))
-        with gr.Column(visible=True, elem_classes="auth-panel ob-panel") as ob1:
+        ob_progress = gr.HTML(_ob_progress_html(1), elem_id="ob-progress")
+        # Les 4 étapes sont toutes dans la page : le navigateur passe de l'une à l'autre (body[data-ob], AKORI_NAV_JS),
+        # sans aller-retour serveur. Seul « Accéder à AKORI » appelle le serveur, pour enregistrer le profil.
+        with gr.Column(visible=True, elem_id="ob-s1", elem_classes="auth-panel ob-panel") as ob1:
             gr.HTML("<div class='auth-title'><h1>Comment tu t'appelles ?</h1><p>Et quel est ton niveau scolaire ?</p></div>")
             ob_name = gr.Textbox(label="Prénom", placeholder="Ton prénom", elem_id="ob-name")
             ob_level = gr.Radio(choices=OB_LEVELS, label="Niveau", elem_id="ob-level", elem_classes="ob-cards")
-        with gr.Column(visible=False, elem_classes="auth-panel ob-panel") as ob2:
+        with gr.Column(visible=True, elem_id="ob-s2", elem_classes="auth-panel ob-panel") as ob2:
             gr.HTML("<div class='auth-title'><h1>Que veux-tu faire avec AKORI ?</h1><p>Choisis ton objectif principal</p></div>")
             ob_goal = gr.Radio(choices=OB_GOALS, label="Objectif", elem_id="ob-goal", elem_classes="ob-cards")
-        with gr.Column(visible=False, elem_classes="auth-panel ob-panel") as ob3:
+        with gr.Column(visible=True, elem_id="ob-s3", elem_classes="auth-panel ob-panel") as ob3:
             gr.HTML("<div class='auth-title'><h1>Dans quelle langue veux-tu travailler ?</h1><p>Tu pourras la changer à tout moment dans les paramètres</p></div>")
             ob_lang = gr.Radio(choices=LANG_CHOICES, value="Français", label="Langue", elem_id="ob-lang", elem_classes="ob-cards")
-        with gr.Column(visible=False, elem_classes="auth-panel ob-panel") as ob4:
-            ob_done = gr.HTML("")
+        with gr.Column(visible=True, elem_id="ob-s4", elem_classes="auth-panel ob-panel") as ob4:
+            ob_done = gr.HTML("<div class='ob-done'><div class='ob-rocket'>🚀</div><h1 id='ob-done-title'>C'est parti !</h1>"
+                              "<p>Ton espace est prêt. Importe ton premier cours en PDF et laisse AKORI générer tes flashcards, quiz et résumés.</p></div>")
         with gr.Column(elem_classes="auth-panel ob-actions"):
             ob_error = gr.Markdown("", elem_id="ob-error", elem_classes="auth-status")
+            gr.HTML("<div id='ob-msg' class='ob-msg' role='alert'></div>")   # messages des étapes, écrits par le navigateur
             ob_next = gr.Button("Continuer", elem_id="ob-next")
-            ob_enter = gr.Button("Accéder à AKORI", elem_id="ob-enter", visible=False)
-            ob_back = gr.Button("Retour", elem_id="ob-back", visible=False)
+            ob_enter = gr.Button("Accéder à AKORI", elem_id="ob-enter")
+            ob_back = gr.Button("Retour", elem_id="ob-back")
 
     # ------------------------------------------------------------ vue : application
     with gr.Column(visible=False, elem_id="app-view") as app_view:
@@ -9181,7 +9237,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
                 gr.Markdown("**NAVIGATION**", elem_classes="nav-title")
                 nav_home = gr.Button("Accueil", elem_id="nav-home", elem_classes="navbtn")
                 nav_courses = gr.Button("Mes dossiers", elem_id="nav-courses", elem_classes="navbtn")
-                nav_review = gr.Button("Réviser", elem_id="nav-review", elem_classes="navbtn")
+                nav_review = gr.Button("Réviser", elem_id="nav-review", elem_classes="navbtn", visible=False)   # page retirée : doublon du menu
                 nav_flash = gr.Button("Flashcards", elem_id="nav-flash", elem_classes="navbtn")
                 nav_quiz = gr.Button("Quiz / QCM", elem_id="nav-quiz", elem_classes="navbtn")
                 nav_oral = gr.Button("Colle orale", elem_id="nav-oral", elem_classes="navbtn")
@@ -9243,7 +9299,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
                                     mod_del = gr.Button("Supprimer", scale=1, min_width=120, elem_id="mod-del")
                                 mod_status = gr.Markdown("", elem_id="mod-status")
 
-                    with gr.Tab("Réviser", id="review") as tab_review:
+                    with gr.Tab("Réviser", id="review", visible=False) as tab_review:   # retirée du menu (doublon de Flashcards, Quiz, Assistant)
                         review_cards = gr.HTML(course_overview_html(doc_selector.value))
                         with gr.Row(elem_classes="ak-toolbar"):
                             review_summary = gr.Button("Résumé", variant="secondary")
@@ -9672,7 +9728,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
     tab_reviewq.select(pins_view, inputs=[doc_selector], outputs=[pins_box], queue=False, show_progress="hidden")
     doc_selector.change(pins_view, inputs=[doc_selector], outputs=[pins_box], queue=False, show_progress="hidden")
     nav_settings.click(lambda: gr.Tabs(selected="settings"), outputs=tabs, queue=False)
-    start_review.click(lambda: gr.Tabs(selected="review"), outputs=tabs, queue=False)
+    start_review.click(lambda: gr.Tabs(selected="flashcards"), outputs=tabs, queue=False)
     review_flash.click(lambda: gr.Tabs(selected="flashcards"), outputs=tabs, queue=False)
     review_quiz.click(lambda: gr.Tabs(selected="quiz"), outputs=tabs, queue=False)
     review_summary.click(lambda: gr.Tabs(selected="summary"), outputs=tabs, queue=False)
@@ -9795,8 +9851,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
     ENTER_OUT = [login_view, onboarding_view, app_view, admin_view, user_badge, nav_admin, doc_selector, home_html, docs_html,
                  course_info, review_cards, global_progress_output, progress_output, chatbot, history_box,
                  login_status, register_status, token_out, tabs, lang_choice]
-    OB_OUT = [ob_step, ob1, ob2, ob3, ob4, ob_progress, ob_next, ob_enter, ob_back, ob_error, ob_done]
-    OB_RESET_OUT = OB_OUT + [ob_name, ob_level, ob_goal, ob_lang]
+    OB_RESET_OUT = [ob_name, ob_level, ob_goal, ob_lang, ob_error]
 
     def _after_enter(event):
         """Après toute connexion : alignement du menu, langue du profil, onboarding remis à la première étape."""
@@ -9825,10 +9880,9 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
     forgot_btn.click(lambda: "ℹ️ Pour réinitialiser ton mot de passe, contacte l'administrateur d'AKORI.", None, login_status, queue=False, show_progress="hidden")
 
     # onboarding
-    ob_next.click(ob_next_handler, [ob_step, ob_name, ob_level, ob_goal, ob_lang], OB_OUT, queue=False, show_progress="hidden")
-    ob_back.click(ob_back_handler, [ob_step, ob_name], OB_OUT, queue=False, show_progress="hidden")
+    # « Continuer » et « Retour » : gérés dans le navigateur (AKORI_NAV_JS), aucun appel serveur
     ob_lang.input(lambda v: v, ob_lang, lang_choice, queue=False, show_progress="hidden").then(None, ob_lang, None, js=LANG_APPLY_JS)
-    _after_enter(ob_enter.click(do_enter_app, None, ENTER_OUT, show_progress="hidden"))
+    _after_enter(ob_enter.click(ob_finish, [ob_name, ob_level, ob_goal, ob_lang], ENTER_OUT, show_progress="hidden"))
 
     # ------------------------------------------------------------ console d'administration
     ADMIN_OUT = [admin_kpis, admin_table, admin_user_sel, admin_log, admin_service, admin_msg]
