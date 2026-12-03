@@ -2350,6 +2350,20 @@ def _multi_search(query, names, per_doc=3, total=None):
   return merged[:total]
 
 
+CHAT_SYSTEM = (
+    "Tu es l'assistant académique AKORI. Réponds de façon claire et précise "
+    "en t'appuyant STRICTEMENT sur le contexte fourni. "
+    "Si une information n'est pas présente dans le contexte, indique-le "
+    "plutôt que de l'inventer. "
+    "Les passages du contexte sont numérotés [1], [2]… : quand tu t'appuies sur un passage, "
+    "cite son numéro entre crochets à la fin de la phrase concernée, par exemple [1]. "
+    "Pour les formules, utilise un format lisible compatible Markdown/LaTeX. "
+    "LANGUE : réponds TOUJOURS dans la langue utilisée par l'utilisateur dans sa "
+    "dernière question (français, English, etc.), même si le contexte du cours est "
+    "rédigé dans une autre langue."
+)
+
+
 def repondre_akori_chat_stream(message_str, doc_selectionne, scope="doc", journal=True):
   """Étape lourde : retrieval + Gemini streaming, sans réécrire FAISS.
   journal=False : réponse préparée à l'avance (vérification avant la démo), hors du journal de révision."""
@@ -2471,18 +2485,7 @@ def repondre_akori_chat_stream(message_str, doc_selectionne, scope="doc", journa
         f"[{c['n']}] ({_source_label(c)})\n{doc.page_content.strip()}"
         for c, (doc, _) in zip(candidates, retrieved)
     )
-    system_instruction = (
-        "Tu es l'assistant académique AKORI. Réponds de façon claire et précise "
-        "en t'appuyant STRICTEMENT sur le contexte fourni. "
-        "Si une information n'est pas présente dans le contexte, indique-le "
-        "plutôt que de l'inventer. "
-        "Les passages du contexte sont numérotés [1], [2]… : quand tu t'appuies sur un passage, "
-        "cite son numéro entre crochets à la fin de la phrase concernée, par exemple [1]. "
-        "Pour les formules, utilise un format lisible compatible Markdown/LaTeX. "
-        "LANGUE : réponds TOUJOURS dans la langue utilisée par l'utilisateur dans sa "
-        "dernière question (français, English, etc.), même si le contexte du cours est "
-        "rédigé dans une autre langue."
-    )
+    system_instruction = CHAT_SYSTEM
     if multi:
       system_instruction += " Le contexte vient de plusieurs cours : indique de quel cours vient chaque information."
     hint = _student_hint(doc_selectionne)
@@ -3059,11 +3062,14 @@ def _extract_json_from_text(text):
     return None
 
 
-def _gemini_structured(prompt, system_instruction, max_tokens=900):
+def _gemini_structured(prompt, system_instruction, max_tokens=900, info=None):
     """Génération JSON résiliente : modèle de secours aussitôt en cas de surcharge (503/500) ou de limite (429),
-    jusqu'à 3 tours complets avec pause croissante. L'erreur n'est montrée qu'une fois tout épuisé."""
+    jusqu'à 3 tours complets avec pause croissante. L'erreur n'est montrée qu'une fois tout épuisé.
+    info (facultatif) reçoit le modèle qui a répondu et les erreurs rencontrées."""
     _require_gemini_key()
     errors = []
+    if info is not None:
+        info["errors"] = errors
     deadline = time.monotonic() + GEMINI_BUDGET_S
     for round_no in range(3):
         round_errors = []
@@ -3082,6 +3088,8 @@ def _gemini_structured(prompt, system_instruction, max_tokens=900):
                     ),
                 )
                 _mark_model(model_target)
+                if info is not None:
+                    info["model"] = model_target
                 return (response.text or "").strip()
             except APIError as e:
                 if e.code in (404, 429, 500, 503, 504):
@@ -3963,21 +3971,27 @@ def mindmap_view(doc_name=None, lang=None):
     return mindmap_html(cached), ""
 
 
+def _mindmap_from_context(context, lang=None, info=None):
+    """Carte mentale (dict propre) construite par Gemini à partir du contexte du cours, ou None."""
+    prompt = f"""CONTEXTE DU COURS:\n{context[:24000]}\n\n
+Construis la carte mentale de ce cours : un titre central, 5 à 7 grandes notions (branches) et 2 à 4 sous-notions par branche.
+Libellés courts (6 mots maximum), fidèles au vocabulaire du cours. N'invente rien.
+Retourne UNIQUEMENT un JSON valide : {{"title": "...", "branches": [{{"label": "...", "children": ["...", "..."]}}]}}"""
+    raw = _gemini_structured(prompt, _with_lang("Tu es AKORI, assistant académique. Base-toi uniquement sur le contexte fourni.", lang),
+                             max_tokens=1800, info=info)
+    return _mm_clean(_extract_json_from_text(raw))
+
+
 def mindmap_generate_handler(doc_name, lang=None):
     if not doc_name or doc_name not in documents_db:
         yield mindmap_html(None), "⚠️ Sélectionnez d'abord un cours."
         return
     entry = documents_db[doc_name]
-    context = "\n\n".join(preparer_contexte_global(entry))[:24000]
-    prompt = f"""CONTEXTE DU COURS:\n{context}\n\n
-Construis la carte mentale de ce cours : un titre central, 5 à 7 grandes notions (branches) et 2 à 4 sous-notions par branche.
-Libellés courts (6 mots maximum), fidèles au vocabulaire du cours. N'invente rien.
-Retourne UNIQUEMENT un JSON valide : {{"title": "...", "branches": [{{"label": "...", "children": ["...", "..."]}}]}}"""
+    context = "\n\n".join(preparer_contexte_global(entry))
     note = ""
 
     def work():
-        raw = _gemini_structured(prompt, _with_lang("Tu es AKORI, assistant académique. Base-toi uniquement sur le contexte fourni.", lang), max_tokens=1800)
-        return _mm_clean(_extract_json_from_text(raw))
+        return _mindmap_from_context(context, lang)
 
     data = None
     try:
@@ -4414,7 +4428,7 @@ def _with_heartbeat(work, tick, interval=3.0):
     return box["value"]
 
 
-def _flash_cards_from_context(context, lang=None):
+def _flash_cards_from_context(context, lang=None, info=None):
     """Une série de flashcards (au moins MIN_FLASHCARDS) à partir du contexte. Retourne (cartes, erreur)."""
     cards, last_error = [], None
     for _attempt in range(2):
@@ -4427,7 +4441,7 @@ Retourne UNIQUEMENT un JSON valide avec la structure exacte suivante :
             raw = _gemini_structured(
                 prompt,
                 _with_lang("Tu es AKORI, assistant académique. Base-toi uniquement sur le contexte fourni et n'invente rien.", lang),
-                max_tokens=2500,
+                max_tokens=2500, info=info,
             )
             data = _extract_json_from_text(raw)
             found = []
@@ -4442,10 +4456,10 @@ Retourne UNIQUEMENT un JSON valide avec la structure exacte suivante :
     return cards, last_error
 
 
-def _summary_text(context, lang=None):
+def _summary_text(context, lang=None, info=None):
     """Résumé à partir du contexte du cours (appel Gemini, sans cache). Utilisé par le bouton Résumé et par le Build."""
     prompt = f"CONTEXTE DU COURS:\n{context}\n\nDEMANDE: Fais un résumé synthétique des points clés principaux de ce document."
-    response = _gemini_structured(prompt, _with_lang("Tu es AKORI. Résume uniquement les informations présentes dans le contexte fourni. Retourne un JSON {\"summary\":\"...\"}.", lang))
+    response = _gemini_structured(prompt, _with_lang("Tu es AKORI. Résume uniquement les informations présentes dans le contexte fourni. Retourne un JSON {\"summary\":\"...\"}.", lang), info=info)
     data = _extract_json_from_text(response)
     return data.get("summary", response) if isinstance(data, dict) else response
 
@@ -4536,10 +4550,10 @@ def flashcard_mark_handler(cards, index, mark_type, doc_name, lang=None):
 # ============================================================
 # QUIZ — une question à la fois, réponses cliquables
 # ============================================================
-def _generate_quiz_from_context(context, count=5, lang=None):
+def _generate_quiz_from_context(context, count=5, lang=None, info=None):
     prompt = f"""CONTEXTE DU COURS:\n{context}\n\nCrée exactement {count} questions QCM de révision. Une seule bonne réponse par question.\nRetourne uniquement un JSON valide: {{\"questions\":[{{\"question\":\"...\",\"options\":[\"...\",\"...\",\"...\",\"...\"],\"answer\":0,\"explanation\":\"...\",\"topic\":\"notion abordée (2-3 mots)\"}}]}}\nanswer est l'index 0-3 de la bonne option."""
     try:
-        data = _extract_json_from_text(_gemini_structured(prompt, _with_lang("Tu es AKORI, assistant académique. Base-toi uniquement sur le contexte fourni et n'invente rien.", lang)))
+        data = _extract_json_from_text(_gemini_structured(prompt, _with_lang("Tu es AKORI, assistant académique. Base-toi uniquement sur le contexte fourni et n'invente rien.", lang), info=info))
         questions = data.get("questions", []) if isinstance(data, dict) else []
         valid = []
         for q in questions:
@@ -6656,6 +6670,9 @@ html:root:root:root:root body #mod-del { white-space:nowrap!important;word-break
 /* Console admin : vérification avant la démo */
 .dc-intro { border:1px solid var(--ak-line);border-radius:16px;background:var(--ak-card);padding:14px 18px;margin-bottom:6px; }
 .dc-intro b { font-size:1.05rem;color:var(--ak-text); } .dc-intro p { margin:6px 0 0;color:var(--ak-muted);line-height:1.5; }
+.dc-intro-sub { padding:10px 14px; } .dc-intro-sub p { margin:0; }
+#live-row { align-items:stretch; } #live-row > button { align-self:stretch;min-height:64px; }
+#live-pdf { min-height:120px; }
 .demo-check { display:grid;gap:10px;margin-top:6px; }
 .dc-verdict { display:flex;align-items:center;gap:14px;border-radius:16px;padding:14px 18px;border:1px solid var(--ak-line);background:var(--ak-card); }
 .dc-verdict b { display:block;font-size:1.1rem;color:var(--ak-text); } .dc-verdict small { color:var(--ak-muted); }
@@ -9133,7 +9150,7 @@ def _demo_row(state, title, detail="", value=""):
             f"<em>{_escape_html(value)}</em></div>")
 
 
-def _demo_report(rows, questions, done, doc=""):
+def _demo_report(rows, questions, done, doc="", live=False):
     fails = sum(1 for r in rows if r[0] == "fail") + sum(1 for q in questions if q[0] == "fail")
     warns = sum(1 for r in rows if r[0] == "warn") + sum(1 for q in questions if q[0] == "warn")
     if not done:
@@ -9144,6 +9161,10 @@ def _demo_report(rows, questions, done, doc=""):
     elif warns:
         head = (f"<div class='dc-verdict dc-warn'><span class='dc-ico'>!</span><div><b>Prêt, avec {warns} point(s) à surveiller</b>"
                 "<small>La démo peut avoir lieu ; lisez les remarques ci-dessous.</small></div></div>")
+    elif live:
+        head = ("<div class='dc-verdict dc-ok'><span class='dc-ico'>✓</span><div><b>Prêt : tout peut se faire en direct</b>"
+                "<small>Chaque fonctionnalité a répondu par le même chemin que pendant la démo. Rien n'a été enregistré : "
+                "vous partirez de zéro, comme un nouvel étudiant.</small></div></div>")
     else:
         head = ("<div class='dc-verdict dc-ok'><span class='dc-ico'>✓</span><div><b>Prêt pour la démo</b>"
                 "<small>Les réponses préparées s'afficheront instantanément, même si Gemini est saturé.</small></div></div>")
@@ -9286,6 +9307,219 @@ def admin_demo_check(doc, questions_text):
     _log("demo_check", detail=f"{doc} · {len(questions)} question(s)")
     # le cours vérifié devient le cours actif : l'assistant interrogera ce cours et retrouvera les réponses préparées
     yield _demo_report(rows, qrows, True, doc), gr.update(value=doc)
+
+
+# ---- test en conditions réelles : rien n'est préparé, rien n'est enregistré
+LIVE_SAMPLE_TEXT = """Introduction aux réseaux informatiques
+
+Un réseau informatique relie des équipements qui échangent des données. Le modèle TCP/IP organise ces échanges en quatre couches : accès réseau, internet, transport et application. Chaque couche rend un service à la couche supérieure.
+
+La couche transport
+
+TCP établit une connexion avant d'envoyer les données (poignée de main en trois temps), numérote les segments, les acquitte et retransmet ceux qui sont perdus : la livraison est fiable et ordonnée. UDP envoie des datagrammes sans connexion ni acquittement : il est plus rapide mais ne garantit ni l'ordre ni la livraison. On choisit TCP pour le web ou le courrier, UDP pour la voix, la vidéo en direct ou le DNS.
+
+L'adressage IP
+
+Une adresse IPv4 compte 32 bits, écrits en quatre octets décimaux. Le masque de sous-réseau sépare la partie réseau de la partie hôte : avec un masque /24, les 24 premiers bits désignent le réseau. IPv6 utilise 128 bits pour répondre à l'épuisement des adresses IPv4.
+
+Le routage
+
+Un routeur lit l'adresse de destination de chaque paquet et choisit l'interface de sortie grâce à sa table de routage. Les routes peuvent être statiques, saisies par l'administrateur, ou dynamiques, apprises par des protocoles comme RIP ou OSPF. OSPF calcule le plus court chemin avec l'algorithme de Dijkstra."""
+
+LIVE_QUESTION = "Quelles sont les notions principales abordées dans ce cours ?"
+LIVE_SLOW_S = 20.0   # au-delà, une génération paraît longue devant un jury
+
+
+def _live_gemini_row(title, secs, info, ok_detail, failed=None):
+    """Ligne du rapport pour un appel Gemini : modèle, durée, modèles de secours utilisés."""
+    tries = len(info.get("errors") or [])
+    if failed:
+        return ("fail", title, failed[:200], _fmt_dur(secs * 1000))
+    detail = ok_detail
+    if tries:
+        detail += f" Réponse obtenue après {tries} modèle(s) indisponible(s) : Gemini est chargé en ce moment."
+    elif secs > LIVE_SLOW_S:
+        detail += " Plus lent que d'habitude : prévoyez de commenter pendant l'attente."
+    return ("warn" if tries or secs > LIVE_SLOW_S else "ok", title, detail, _fmt_dur(secs * 1000))
+
+
+def _live_storage_row():
+    try:
+        probe = os.path.join(DATA_DIR, f".demo_probe_{os.getpid()}")
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("ok")
+        os.remove(probe)
+        _io_flush(timeout=10)
+        if STORAGE_ON_DRIVE or not os.path.isdir("/content"):
+            return ("ok", "Enregistrement des données", "Écriture vérifiée : les comptes et les cours créés pendant la démo seront conservés.")
+        return ("warn", "Enregistrement des données", "Google Drive n'est pas monté : les données de la démo seront perdues au redémarrage de Colab.")
+    except OSError as e:
+        return ("fail", "Enregistrement des données", f"Écriture impossible : {e}")
+
+
+def admin_live_check(pdf_path=None):
+    """Test en conditions réelles : chaque fonctionnalité appelle Gemini par la même fonction que pendant la démo
+    (assistant, flashcards, quiz, mindmap, résumé), sur le PDF de la démo s'il est fourni. Le PDF est lu et indexé
+    en mémoire seulement : aucun compte, cours, cache ni historique n'est créé ou modifié."""
+    denied = _admin_denied()
+    if denied:
+        yield f"<div class='demo-check'>{_demo_row('fail', denied)}</div>"
+        return
+    rows = []
+    calls = {"n": 0}
+
+    def show(done=False):
+        return _demo_report(rows, [], done, live=True)
+
+    def count(info):   # requêtes réellement envoyées à Gemini (essais refusés compris)
+        calls["n"] += len(info.get("errors") or []) + (1 if info.get("model") else 0)
+
+    def step(title, detail="En cours…"):
+        rows.append(("wait", title, detail))
+        return show()
+
+    yield show()
+
+    # 1. Clé Gemini
+    if not GEMINI_API_KEY or not GEMINI_KEY_OK:
+        rows.append(("fail", "Clé Gemini", "Aucune clé valide : ajoutez le secret geminiapi (ou GEMINI_API_KEY) dans Colab."))
+        rows.append(_live_storage_row())
+        yield show(True)
+        return
+
+    # 2. Le cours : PDF de la démo (lecture + indexation, comme à l'envoi) ou texte d'exemple
+    path = pdf_path if isinstance(pdf_path, str) else getattr(pdf_path, "name", None)
+    store, label = None, ""
+    if path and os.path.isfile(path):
+        name = os.path.basename(path)
+        size = os.path.getsize(path)
+        if size > MAX_PDF_MB * 1024 * 1024:
+            rows.append(("fail", "PDF de la démo", f"{name} dépasse la limite de {int(MAX_PDF_MB)} Mo : il sera refusé à l'envoi."))
+        else:
+            yield step("Lecture du PDF", f"{name} · extraction du texte comme à l'envoi…")
+            try:
+                ocr, t0 = {}, time.monotonic()
+                with fitz.open(path) as d:
+                    n_pages = len(d)
+                texts, metas, full = yield from _with_heartbeat(lambda: _extract_chunks(path, None, ocr), lambda sec: show())
+                t_read = time.monotonic() - t0
+                if not texts:
+                    rows[-1] = ("fail", "Lecture du PDF", f"{name} : aucun texte exploitable (document scanné sans OCR ?). L'envoi échouerait.")
+                else:
+                    extra = f", dont {int(ocr.get('ocr_pages') or 0)} lue(s) par OCR" if ocr.get("ocr_pages") else ""
+                    rows[-1] = ("ok", "Lecture du PDF", f"{name} · {n_pages} page(s){extra} · {len(texts)} passages.", _fmt_dur(t_read * 1000))
+                    yield step("Indexation du cours", f"Calcul des {len(texts)} vecteurs avec {EMBED_MODEL_NAME}…")
+                    t0 = time.monotonic()
+                    vectors = yield from _with_heartbeat(lambda: _embed_texts(texts), lambda sec: show())
+                    store = FAISS.from_embeddings(list(zip(texts, vectors)), embed_model, metadatas=metas)
+                    t_index = time.monotonic() - t0
+                    total = t_read + t_index
+                    rows[-1] = ("ok" if total < 90 else "warn", "Indexation du cours",
+                                f"Envoi du PDF pendant la démo : environ {_fmt_dur(total * 1000)} au total."
+                                + ("" if total < 90 else " C'est long devant un jury : lancez l'envoi puis commentez l'interface pendant l'attente."),
+                                _fmt_dur(t_index * 1000))
+                    label = name
+            except Exception as e:
+                rows[-1] = ("fail", rows[-1][1], f"{name} : {str(e)[:180]}")
+        yield show()
+    if store is None:
+        yield step("Moteur de recherche", "Indexation d'un court texte d'exemple…")
+        try:
+            t0 = time.monotonic()
+            splitter = RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
+            texts = [d.page_content for d in splitter.create_documents([LIVE_SAMPLE_TEXT])]
+            store = FAISS.from_embeddings(list(zip(texts, _embed_texts(texts))), embed_model,
+                                          metadatas=[{"page": 1, "section": ""} for _ in texts])
+            rows[-1] = ("ok" if not path else "info", "Moteur de recherche",
+                        ("Aucun PDF fourni : test sur un texte d'exemple. " if not path else "Le PDF n'a pas pu servir : test sur un texte d'exemple. ")
+                        + f"{EMBED_MODEL_NAME} chargé et opérationnel.", _fmt_dur((time.monotonic() - t0) * 1000))
+            label = "texte d'exemple"
+        except Exception as e:
+            rows[-1] = ("fail", "Moteur de recherche", f"Modèle d'embeddings indisponible : {str(e)[:180]}")
+            rows.append(_live_storage_row())
+            yield show(True)
+            return
+        yield show()
+
+    all_docs = [d for d in store.docstore._dict.values() if getattr(d, "page_content", "").strip()]
+    if len(all_docs) > 12:
+        stride = (len(all_docs) - 1) / 11.0
+        all_docs = [all_docs[round(i * stride)] for i in range(12)]
+    context = "\n\n".join(d.page_content.strip() for d in all_docs)
+
+    # 3. Assistant IA : recherche + réponse en flux, même consigne que l'onglet Assistant
+    yield step("Assistant IA", f"Question : « {LIVE_QUESTION} »")
+    info, t0, first = {}, time.monotonic(), None
+    try:
+        scored = store.similarity_search_with_score(LIVE_QUESTION, k=RETRIEVAL_K)
+        t_search = time.monotonic() - t0
+        contexte_brut = "\n\n".join(f"[{n}] ({_source_label(_source_entry(n, d))})\n{d.page_content.strip()}"
+                                    for n, (d, _) in enumerate(scored, start=1))
+        def ask():
+            nonlocal first
+            text = ""
+            for chunk in _stream_gemini(f"CONTEXTE:\n{contexte_brut}\n\nDEMANDE UTILISATEUR:\n{LIVE_QUESTION}", CHAT_SYSTEM, info=info):
+                first = first or time.monotonic()
+                text += chunk
+            return text
+
+        answer = yield from _with_heartbeat(ask, lambda sec: show())
+        secs = time.monotonic() - t0
+        words = len(answer.split())
+        rows[-1] = _live_gemini_row("Assistant IA", secs, info,
+                                    f"Recherche en {_fmt_dur(t_search * 1000)}, premier mot en {_fmt_dur(((first or time.monotonic()) - t0) * 1000)}, "
+                                    f"réponse de {words} mots" + (f" ({info['model']})." if info.get("model") else "."),
+                                    None if words else "Gemini a répondu sans texte.")
+    except Exception as e:
+        rows[-1] = _live_gemini_row("Assistant IA", time.monotonic() - t0, info, "", str(e) or type(e).__name__)
+    count(info)
+    yield show()
+
+    # 4. Contenus de révision : mêmes fonctions que les boutons « Générer »
+    def flash(i):
+        cards, err = _flash_cards_from_context(context, None, i)
+        if len(cards) < MIN_FLASHCARDS:
+            raise RuntimeError(str(err) if err else f"Seulement {len(cards)} flashcard(s) sur {MIN_FLASHCARDS} attendues.")
+        return f"{len(cards)} flashcards obtenues."
+
+    def quiz(i):
+        questions, msg = _generate_quiz_from_context(context, 5, None, i)
+        if not questions:
+            raise RuntimeError(re.sub(r"^\W+\s*", "", msg or "Quiz vide."))
+        return f"{len(questions)} questions à choix multiple obtenues."
+
+    def mindmap(i):
+        data = _mindmap_from_context(context, None, i)
+        if not data:
+            raise RuntimeError("Carte mentale illisible : la démo afficherait la carte simplifiée sans IA.")
+        return f"{len(data['branches'])} branches obtenues."
+
+    def summary(i):
+        text = str(_summary_text(context, None, i) or "").strip()
+        if not text:
+            raise RuntimeError("Résumé vide.")
+        return f"Résumé de {len(text.split())} mots obtenu."
+
+    for title, work in (("Flashcards", flash), ("Quiz", quiz), ("Mindmap", mindmap), ("Résumé", summary)):
+        yield step(title, "Génération en cours…")
+        info, t0 = {}, time.monotonic()
+        try:
+            done = yield from _with_heartbeat(lambda: work(info), lambda sec: show())
+            ok_detail = done.rstrip(".") + (f" ({info['model']})" if info.get("model") else "") + "."
+            rows[-1] = _live_gemini_row(title, time.monotonic() - t0, info, ok_detail)
+        except Exception as e:
+            rows[-1] = _live_gemini_row(title, time.monotonic() - t0, info, "", str(e) or type(e).__name__)
+        count(info)
+        yield show()
+
+    # 5. Stockage et bilan
+    rows.append(_live_storage_row())
+    retries = sum(1 for r in rows if r[0] == "warn" and "indisponible" in (r[2] or ""))
+    rows.append(("info", "Ce que le test a consommé",
+                 f"{calls['n']} requête(s) envoyée(s) à Gemini, sur {label}. Aucun cours, compte, cache ni historique n'a été créé ou modifié."
+                 + (" Gemini a dû basculer sur un modèle de secours : relancez le test juste avant de passer." if retries else ""), ""))
+    _log("demo_live_check", detail=f"{label} · {calls['n']} requêtes")
+    yield show(True)
 
 
 def admin_backup():
@@ -9669,16 +9903,25 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
         admin_kpis = gr.HTML()
         with gr.Tabs(elem_id="admin-tabs"):
             with gr.Tab("Avant la démo"):
-                gr.HTML("<div class='dc-intro'><b>Vérifier avant la démo</b><p>À lancer quelques minutes avant de présenter. AKORI teste Gemini, "
-                        "le cours que vous montrerez et l'enregistrement des données, puis prépare les réponses aux questions que vous poserez : "
-                        "pendant la démo, elles s'afficheront instantanément, même si Gemini est saturé.</p></div>")
-                with gr.Row(equal_height=False):
-                    demo_doc = gr.Dropdown(label="Cours de la démonstration", choices=[], scale=2, elem_id="demo-doc")
-                    demo_questions = gr.Textbox(label="Questions que vous poserez (une par ligne)", lines=5, max_lines=12, scale=3,
-                                                placeholder="Ex. : Quelle est la différence entre TCP et UDP ?", elem_id="demo-questions",
-                                                info="Posez-les ensuite à l'identique dans l'assistant, portée « Ce cours ».")
-                demo_btn = gr.Button("Lancer la vérification", variant="primary", elem_id="demo-check-btn")
-                demo_report = gr.HTML("", elem_id="demo-report")
+                gr.HTML("<div class='dc-intro'><b>Tester en conditions réelles</b><p>À lancer quelques minutes avant de présenter. "
+                        "AKORI lit et indexe votre PDF comme à l'envoi, puis fait travailler l'assistant, les flashcards, le quiz, la mindmap "
+                        "et le résumé par les mêmes appels Gemini que pendant la démo. Rien n'est préparé ni enregistré : vous créez ensuite "
+                        "votre compte et faites tout normalement, devant le jury.</p></div>")
+                with gr.Row(equal_height=False, elem_id="live-row"):
+                    live_pdf = gr.File(label="PDF que vous enverrez pendant la démo (facultatif)", file_types=[".pdf"], type="filepath",
+                                       elem_id="live-pdf", scale=3)
+                    live_btn = gr.Button("Lancer le test", variant="primary", elem_id="live-check-btn", scale=1, min_width=200)
+                live_report = gr.HTML("", elem_id="live-report")
+                with gr.Accordion("Préparer des réponses à l'avance (facultatif)", open=False, elem_id="demo-prep"):
+                    gr.HTML("<div class='dc-intro dc-intro-sub'><p>Pour un compte déjà prêt : AKORI calcule à l'avance les réponses aux questions "
+                            "que vous poserez sur un cours de ce compte. Pendant la démo, elles s'afficheront instantanément, même si Gemini est saturé.</p></div>")
+                    with gr.Row(equal_height=False):
+                        demo_doc = gr.Dropdown(label="Cours de la démonstration", choices=[], scale=2, elem_id="demo-doc")
+                        demo_questions = gr.Textbox(label="Questions que vous poserez (une par ligne)", lines=5, max_lines=12, scale=3,
+                                                    placeholder="Ex. : Quelle est la différence entre TCP et UDP ?", elem_id="demo-questions",
+                                                    info="Posez-les ensuite à l'identique dans l'assistant, portée « Ce cours ».")
+                    demo_btn = gr.Button("Préparer et vérifier", variant="secondary", elem_id="demo-check-btn")
+                    demo_report = gr.HTML("", elem_id="demo-report")
             with gr.Tab("Utilisateurs"):
                 with gr.Row(elem_id="admin-list-head"):
                     gr.HTML("<div class='ad-list-title'>Liste des utilisateurs</div>")
@@ -10086,6 +10329,8 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
     ADMIN_OUT = [admin_kpis, admin_table, admin_user_sel, admin_log, admin_service, admin_msg]
     nav_admin.click(admin_open, None, [app_view, admin_view] + ADMIN_OUT).then(
         demo_choices, [doc_selector], [demo_doc, demo_questions], queue=False, show_progress="hidden")
+    live_btn.click(admin_live_check, [live_pdf], [live_report], show_progress="hidden", concurrency_limit=1)
+    live_pdf.change(lambda f: "", [live_pdf], [live_report], queue=False, show_progress="hidden")
     demo_btn.click(admin_demo_check, [demo_doc, demo_questions], [demo_report, doc_selector], show_progress="hidden", concurrency_limit=1)
     # changer de cours rend l'ancien rapport caduc
     demo_doc.input(lambda d: f"<div class='demo-check'>{_demo_row('info', 'Cours changé', f'Relancez la vérification pour « {d} ».')}</div>" if d else "",
