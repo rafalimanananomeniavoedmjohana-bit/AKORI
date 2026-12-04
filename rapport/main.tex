@@ -112,6 +112,9 @@
   \PackageWarningNoLine{AKORI}{resultats_benchmark.tex absent; mesures indisponibles}
 }
 
+% Somme de deux mesures (affiche « n. m. » si les mesures sont absentes).
+\newcommand{\SommeMesures}[2]{\ifAKORIMesuresDisponibles\the\numexpr#1+#2\relax\else\nonmesure\fi}
+
 % Complète les champs absents des fichiers de mesures partiels.
 \providecommand{\BenchCPU}{\nonmesure}
 \providecommand{\BenchChargement}{\nonmesure}
@@ -1476,7 +1479,7 @@ Hors sujet & \SeuilHorsN & \SeuilHorsMin{} -- \SeuilHorsMax & \SeuilHorsMed & \S
 \multicolumn{4}{|>{\columncolor{AkoriLight!30}}l|}{\textbf{\textit{Phase 1 -- Recherche (BGE-M3, FAISS, seuil 0,30)}}} \\ \hline
 Présentes dans le cours & \SeuilCoursN & Passage contenant la réponse parmi les 4 transmis & \SeuilCoursRappel/\SeuilCoursN{} (\SeuilCoursRappelPct~\%) \\ \hline
 Reformulées (synonymes) & \SeuilRefoN & Passage contenant la réponse parmi les 4 transmis & \SeuilRefoRappel/\SeuilRefoN{} (\SeuilRefoRappelPct~\%) \\ \hline
-Cours et reformulées & \the\numexpr\SeuilCoursN+\SeuilRefoN\relax & Question acceptée par le seuil & \the\numexpr\SeuilCoursAcceptes+\SeuilRefoAcceptes\relax/\the\numexpr\SeuilCoursN+\SeuilRefoN\relax{} (aucun refus à tort) \\ \hline
+Cours et reformulées & \SommeMesures{\SeuilCoursN}{\SeuilRefoN} & Question acceptée par le seuil & \SommeMesures{\SeuilCoursAcceptes}{\SeuilRefoAcceptes}/\SommeMesures{\SeuilCoursN}{\SeuilRefoN}{} (aucun refus à tort) \\ \hline
 Réponse absente du cours & \SeuilAbsN & Refus par le seuil, sans appel au modèle & \SeuilAbsRefus/\SeuilAbsN \\ \hline
 Hors sujet & \SeuilHorsN & Refus par le seuil, sans appel au modèle & \SeuilHorsRefus/\SeuilHorsN \\ \hline
 \multicolumn{4}{|>{\columncolor{AkoriLight!30}}l|}{\textbf{\textit{Phase 2 -- Réponse rédigée par Gemini}}} \\ \hline
