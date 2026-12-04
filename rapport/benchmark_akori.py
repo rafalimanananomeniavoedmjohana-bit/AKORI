@@ -55,7 +55,7 @@ REFORMULEES = [
 ]
 # Questions proches du sujet mais dont la réponse n'est pas dans le cours (vérifié dans le texte du PDF de test).
 ABSENTES = [
-    "Quelle est la taille maximale d'un PDF importé ?",
+    "Combien de temps reste valide le jeton de connexion mémorisée ?",
     "Combien coûte un abonnement mensuel à AKORI ?",
     "Quelle version de Python est utilisée dans l'image Docker ?",
     "Sur quel port réseau l'application écoute-t-elle sur le serveur ?",
