@@ -176,7 +176,9 @@
 }
 
 % Références de la webographie : [W1], [W2]… (numéros attribués automatiquement)
-\newcommand{\webref}[1]{[\ref{web:#1}]}
+% Webographie : identifiants mnémoniques [W-...], distincts des numéros [1], [2]... de la bibliographie
+\newcommand{\webref}[1]{\hyperref[web:#1]{[W-#1]}}
+\newcommand{\webitem}[1]{\item[{[W-#1]}]\phantomsection\label{web:#1}}
 \newcommand{\depot}{https://github.com/rafalimanananomeniavoedmjohana-bit/AKORI}
 
 % DOI cliquables dans la bibliographie
@@ -642,13 +644,13 @@ La figure~\ref{fig:organigramme-isstm} présente l'organigramme du fonctionnemen
 \clearpage
 \pagenumbering{arabic}
 % =========================================================================
-% CHAPITRE 1
+% INTRODUCTION GÉNÉRALE (hors chapitres)
 % =========================================================================
-\chapter{Introduction et contexte}
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
 
-\section{Contexte général}
-
-\subsection*{Du numérique à la nécessité de réviser sur des supports fiables}
+\section*{Contexte général}
+\addcontentsline{toc}{section}{Contexte général}
 
 L'intelligence artificielle, plus particulièrement le traitement automatique du langage naturel (NLP), se développe rapidement depuis plusieurs années. L'apparition des modèles de langage à grande échelle (LLM) a élargi les possibilités des systèmes informatiques en matière de compréhension, de génération et d'exploitation du langage naturel. Ces technologies permettent de produire des réponses textuelles, de reformuler des informations, de résumer des documents et d'interagir avec les utilisateurs via des interfaces conversationnelles. Parallèlement, la transformation numérique touche de nombreux secteurs, modifiant les méthodes de travail, de communication et d'accès à l'information.
 
@@ -668,13 +670,10 @@ C'est dans cette perspective que les approches fondées sur la génération augm
 
 C'est dans ce contexte qu'a été envisagé le projet \AKORI{} -- \emph{Assistant Knowledge Organized to Revise Intelligently}. L'objectif est de proposer un assistant d'étude exploitant les supports pédagogiques de l'étudiant pour faciliter la révision. Le principe retenu permet à l'utilisateur de fournir ses propres documents de cours, d'en extraire et d'en organiser le contenu, puis de retrouver les passages pertinents lors d'une question. Le système utilise ces passages comme contexte pour générer une réponse adaptée au document étudié.
 
-L'objectif n'est pas de remplacer le cours ni de présenter l'IA comme une source de connaissance autonome, mais de construire un outil d'assistance facilitant l'exploitation d'un support pédagogique existant. Cette orientation distingue \AKORI{} des assistants conversationnels généralistes : la réponse attendue doit être liée au cours sélectionné pour la révision, et non produite indépendamment de celui-ci.
+L'objectif n'est pas de remplacer le cours ni de présenter l'IA comme une source de connaissance autonome, mais de construire un outil d'assistance facilitant l'exploitation d'un support pédagogique existant : la réponse attendue doit être liée au cours sélectionné pour la révision, et non produite indépendamment de celui-ci.
 
-L'évolution des technologies numériques et des modèles d'IA crée de nouvelles possibilités pour l'accompagnement des étudiants. Toutefois, dans un contexte de révision académique, l'enjeu principal reste la maîtrise d'un contenu précis et la capacité à disposer d'informations cohérentes avec les supports étudiés. Cette nécessité de contextualisation, de pertinence et de fiabilité constitue le point de départ du projet \AKORI{}.
-
-\section{Problématique}
-
-\subsection*{Les limites des IA généralistes et la réponse du projet AKORI}
+\section*{Problématique}
+\addcontentsline{toc}{section}{Problématique}
 
 L'utilisation croissante des assistants conversationnels fondés sur l'IA générative offre aux étudiants un accès rapide à des explications, des résumés et des réponses à leurs questions. Ces outils reposent sur des modèles de langage à grande échelle (LLM), entraînés sur de très grandes quantités de données pour apprendre des régularités linguistiques et produire des réponses cohérentes.
 
@@ -688,27 +687,23 @@ Le problème auquel ce projet cherche à répondre est donc le suivant : un assi
 
 Cette problématique est d'autant plus importante dans un contexte académique que l'étudiant peut accorder une confiance excessive à une réponse simplement parce qu'elle est claire, détaillée et formulée avec assurance. Certains assistants généralistes affichent d'ailleurs des avertissements rappelant que leurs réponses peuvent contenir des erreurs. Malgré cela, dans une utilisation quotidienne, l'utilisateur ne vérifie pas systématiquement, particulièrement lorsqu'il cherche une réponse rapide.
 
-L'enjeu n'est pas de considérer les assistants généralistes comme inutiles, mais de reconnaître leur limite lorsqu'ils sont utilisés comme outils principaux de révision d'un document pédagogique. Pour préparer un examen, l'étudiant doit pouvoir travailler à partir des connaissances réellement présentes dans son support de cours.
-
-\subsection{Le risque de dépendance cognitive et de passivité de l'apprenant}
+\subsection*{Le risque de dépendance cognitive et de passivité de l'apprenant}
 
 \textbf{La problématique.} L'accès immédiat à une réponse synthétique et pré-formulée comporte un risque comportemental : il peut inciter l'étudiant à court-circuiter son effort cognitif. Au lieu de manipuler ses notes, d'analyser la structure d'un cours complexe ou de construire pas à pas son propre raisonnement, l'apprenant risque de déléguer entièrement sa réflexion à l'outil.
 
 \textbf{La nuance.} Il s'agit avant tout d'un risque lié aux modalités d'usage et non d'une fatalité technique inhérente à l'IA. Pour contrer cette dérive, un assistant pédagogique doit être pensé non pas comme un « faiseur de devoirs », mais comme un compagnon de révision interactif qui incite à la vérification et à l'approfondissement personnel. C'est pourquoi \AKORI{} propose, à côté du questionnement, des activités où l'étudiant doit lui-même retrouver l'information : flashcards, quiz, colle orale. La psychologie cognitive montre que cette récupération active consolide davantage la mémoire que la simple relecture \cite{roediger2006testing}.
 
-\subsection{Le risque d'hallucination et le manque d'ancrage documentaire}
+\subsection*{Le risque d'hallucination et le manque d'ancrage documentaire}
 
 \textbf{La problématique.} Un modèle de langage généraliste utilisé de manière isolée génère du texte en se basant sur sa mémoire paramétrique interne, acquise lors de son entraînement. Il est ainsi susceptible d'« halluciner », c'est-à-dire d'inventer des informations, des définitions techniques ou des théorèmes qui semblent plausibles mais qui sont faux. Même lorsqu'une réponse est scientifiquement correcte dans l'absolu, elle peut introduire des notions hors sujet ou utiliser une terminologie en contradiction avec le référentiel pédagogique de l'enseignant.
 
 \textbf{La réponse d'\AKORI{}.} C'est pour réduire ce défaut que l'architecture RAG a été mise en place. En contraignant le LLM à ne formuler sa réponse qu'à partir des fragments extraits des cours de l'étudiant par la recherche sémantique, et en refusant de répondre lorsque aucun passage n'est suffisamment proche de la question, on renforce l'ancrage documentaire et la fidélité au support original.
 
-\subsection{Le manque de contextualisation et de traçabilité (le syndrome de la boîte noire)}
+\subsection*{Le manque de contextualisation et de traçabilité (le syndrome de la boîte noire)}
 
 \textbf{La problématique.} Un assistant conversationnel standard ne travaille pas à partir du contexte personnel de l'utilisateur. Lorsqu'un étudiant pose une question sur un cours spécifique, un modèle généraliste fournit une réponse déconnectée des spécificités du polycopié enseigné. Il devient alors impossible pour l'étudiant de vérifier la provenance de l'information : la réponse est-elle valide pour son examen ? Correspond-elle aux notations de son module ?
 
 \textbf{La réponse d'\AKORI{}.} L'architecture développée remédie à cette opacité par la traçabilité. En cloisonnant la base de connaissances aux documents importés par l'utilisateur et en affichant sous chaque réponse les passages mobilisés avec leur page et leur section, \AKORI{} permet à l'étudiant de confronter immédiatement la réponse de l'IA à ses propres notes de cours.
-
-Au-delà du questionnement, \AKORI{} transforme le contenu du cours en supports de révision active : résumé, flashcards, quiz, colle orale, carte mentale et plan de révision. Ces fonctionnalités cherchent à dépasser une utilisation passive de l'IA en permettant à l'étudiant de manipuler activement le contenu de ses documents.
 
 \textbf{La problématique générale du projet peut ainsi être formulée de la manière suivante :}
 
@@ -716,30 +711,47 @@ Au-delà du questionnement, \AKORI{} transforme le contenu du cours en supports 
 \emph{Comment concevoir un assistant d'étude capable de fournir des réponses contextualisées à partir du support pédagogique de l'étudiant, tout en réduisant le risque de réponses non fondées, et comment vérifier qu'il s'abstient explicitement de répondre lorsque l'information recherchée est absente du document ?}
 \end{quote}
 
-\section{Objectifs du projet}
+\section*{Objectifs et méthodologie}
+\addcontentsline{toc}{section}{Objectifs et méthodologie}
 
-Pour répondre à cette problématique, le projet \AKORI{} vise à concevoir un assistant d'étude centré sur les documents de l'étudiant et orienté vers la révision active. Cet objectif général se décline en cinq objectifs spécifiques :
+Pour répondre à cette problématique, le projet \AKORI{} vise à concevoir un assistant d'étude centré sur les documents de l'étudiant et orienté vers la révision active. Cet objectif général se décline en cinq objectifs spécifiques. Pour chacun, la méthodologie précise comment il a été atteint et comment il a été vérifié ; la démarche d'ensemble (itérations, mesures, réajustements) est décrite à la section~\ref{sec:demarche}.
 
 \textbf{Objectif 1 : ancrer les réponses dans les supports de cours.}
 Mettre en place un pipeline capable d'exploiter des documents PDF (y compris numérisés, par reconnaissance optique de caractères), de les segmenter et de les représenter vectoriellement (avec le modèle multilingue BGE-M3 \cite{chen2024bgem3}) afin de fonder les réponses sur les passages pertinents du cours.
+\begin{itemize}[nosep,leftmargin=1.5em]
+  \item[\textbullet] \emph{Méthodologie :} étude comparative des modèles d'embedding (section~\ref{sec:etat-art}) ; implémentation d'une chaîne d'ingestion PyMuPDF avec OCR des pages scannées, découpage récursif page par page (800 caractères, chevauchement de 80) et conservation de la page et de la section de chaque fragment (section~\ref{sec:briques}) ; vérification par la présence du passage attendu parmi ceux transmis au modèle et par la mesure du temps d'indexation, avec et sans OCR (chapitre~\ref{chap:resultats}).
+\end{itemize}
 
 \textbf{Objectif 2 : assurer une recherche sémantique rapide.}
 Indexer les représentations vectorielles avec FAISS afin de retrouver efficacement les extraits les plus proches de la question posée, tout en distinguant clairement la phase de recherche de la phase de génération.
+\begin{itemize}[nosep,leftmargin=1.5em]
+  \item[\textbullet] \emph{Méthodologie :} comparaison des index vectoriels (section~\ref{sec:etat-art}) ; index FAISS exact, isolé par cours et chargé en mémoire, recherche des $k = 4$ plus proches voisins, valeur de $k$ choisie par essais ($k = 2, 3, 4, 6$) ; mesure séparée du temps de recherche (médiane et 95\textsuperscript{e} centile) sur processeur seul, et du rappel sur des questions directes puis reformulées (chapitre~\ref{chap:resultats}).
+\end{itemize}
 
 \textbf{Objectif 3 : contrôler la pertinence et limiter les réponses non fondées.}
 Mettre en place un filtrage de pertinence couplé à des consignes strictes d'ancrage documentaire afin d'éviter la génération lorsque le contexte est insuffisant ou hors sujet, et d'amener le système à s'abstenir lorsque l'information est absente du document.
+\begin{itemize}[nosep,leftmargin=1.5em]
+  \item[\textbullet] \emph{Méthodologie :} double barrière, avec un seuil de similarité (0,30) sur le meilleur passage avant tout appel au modèle, puis une consigne système imposant de répondre à partir des passages numérotés et de les citer (section~\ref{sec:traitements}) ; évaluation sur un banc de test à quatre séries de questions (présentes dans le cours, reformulées, proches du sujet mais sans réponse, hors sujet), avec comptage des refus et balayage du seuil de 0,30 à 0,50 (chapitre~\ref{chap:resultats}).
+\end{itemize}
 
 \textbf{Objectif 4 : garantir la réactivité du système.}
 Réduire les temps d'attente (recherche, début d'affichage et réponse complète) afin d'offrir une expérience fluide et adaptée à une utilisation régulière par l'étudiant, malgré les contraintes matérielles.
+\begin{itemize}[nosep,leftmargin=1.5em]
+  \item[\textbullet] \emph{Méthodologie :} mesure du prototype local (trois appels successifs à un modèle Qwen), puis passage à un appel unique à l'API Gemini affiché en flux, avec cache des réponses et modèles de secours (chapitre~\ref{chap:cadre-projet}) ; instrumentation de chaque question (temps de recherche, temps jusqu'au premier mot, temps total) et comparaison prototype et version finale (chapitre~\ref{chap:resultats}).
+\end{itemize}
 
 \textbf{Objectif 5 : soutenir la révision active et le suivi des apprentissages.}
 Exploiter le contenu des cours pour proposer des outils de révision variés (résumé, flashcards, QCM, colle orale notée, carte mentale et plan de révision) et suivre l'historique des séances pour cibler les lacunes et adapter le niveau d'explication.
+\begin{itemize}[nosep,leftmargin=1.5em]
+  \item[\textbullet] \emph{Méthodologie :} enquête exploratoire auprès de 40 étudiants pour prioriser les fonctionnalités (section~\ref{sec:enquete}) ; conception des activités à partir de l'effet de test et de la répétition espacée, génération par Gemini dans des formats JSON fermés vérifiés avant affichage, journal des séances alimentant la carte des lacunes et le plan (section~\ref{sec:fonctionnalites}) ; vérification fonctionnelle de chaque outil et diagnostic en conditions réelles depuis la console d'administration. Ces productions n'ont pas encore fait l'objet d'une évaluation chiffrée (section~\ref{sec:limites}).
+\end{itemize}
 
-\section{Périmètre du projet}
+\section*{Périmètre du projet}
+\addcontentsline{toc}{section}{Périmètre du projet}
 
 \AKORI{} a été conçu comme un assistant d'étude documentaire destiné à accompagner l'étudiant dans ses activités de révision. Son périmètre repose sur l'exploitation des supports pédagogiques fournis directement par l'utilisateur, au format PDF.
 
-Le traitement d'un document commence par son importation dans l'interface. Son contenu textuel est extrait page par page ; les pages scannées sont lues par OCR. Le texte est découpé en fragments de taille contrôlée, chacun étant associé à son numéro de page et à sa section. Les fragments sont ensuite transformés en vecteurs puis indexés dans FAISS. Lorsqu'un étudiant formule une question, celle-ci est également vectorisée et comparée aux fragments. La recherche ne porte pas sur une correspondance exacte des mots, mais sur une proximité entre représentations vectorielles. Les passages retenus constituent le contexte transmis au modèle génératif. Cette organisation sépare la fonction de recherche (FAISS) et la fonction de génération (Gemini).
+Chaque document importé est extrait page par page (avec OCR pour les pages scannées), découpé en fragments associés à leur page et à leur section, puis vectorisé et indexé dans FAISS. Une question est vectorisée à son tour et comparée aux fragments par proximité de sens, et non par correspondance exacte des mots ; les passages retenus forment le contexte transmis au modèle génératif. Cette organisation sépare la fonction de recherche (FAISS) et la fonction de génération (Gemini), détaillées au chapitre~\ref{chap:conception}.
 
 Le système prend en charge plusieurs documents et plusieurs utilisateurs. Chaque utilisateur dispose d'un espace isolé ; chaque document y est indexé séparément. L'étudiant choisit le cours actif, mais peut aussi regrouper ses cours en modules (par matière et par semestre) et interroger un module entier ou tout son espace. L'historique des questions, la progression et les contenus de révision sont conservés avec chaque document.
 
@@ -749,24 +761,24 @@ Le périmètre comporte des limites. \AKORI{} n'est pas un moteur de recherche g
 
 Le périmètre se résume autour de quatre axes : la gestion des supports pédagogiques, la recherche sémantique, la génération de contenus de révision et la maîtrise des performances.
 
-\section*{Organisation de la suite du rapport}
-\addcontentsline{toc}{section}{Organisation de la suite du rapport}
+\section*{Organisation du rapport}
+\addcontentsline{toc}{section}{Organisation du rapport}
 
-Les pages préliminaires et ce premier chapitre ayant posé le contexte, la problématique, les objectifs et le périmètre, la suite du rapport s'organise en cinq chapitres, suivis d'une conclusion générale et de deux annexes :
+Après cette introduction, le corps du rapport s'organise en cinq chapitres, suivis d'une conclusion générale et de deux annexes :
 
 \begin{itemize}
-  \item le \textbf{chapitre~2 (Cadre du projet)} précise le cadre académique, le rôle et les responsabilités, l'enquête menée auprès des étudiants, la démarche de réalisation, les choix techniques ainsi que les difficultés rencontrées et l'évolution personnelle ;
-  \item le \textbf{chapitre~3 (Cadre technique et état de l'art)} présente les notions théoriques fondamentales et l'étude comparative des briques clés (index vectoriels, modèles d'embedding et moteurs d'inférence) ;
-  \item le \textbf{chapitre~4 (Conception et implémentation)} détaille l'architecture, les flux de données, le pipeline RAG (BGE-M3, FAISS, Gemini), les briques techniques, les traitements, les fonctionnalités pédagogiques, la sécurité et le déploiement ;
-  \item le \textbf{chapitre~5 (Résultats, évaluation et discussion)} expose l'évaluation des performances, l'analyse qualitative et le traitement des hallucinations, ainsi que les limites et compromis identifiés ;
-  \item le \textbf{chapitre~6 (Perspectives d'évolution)} présente les pistes d'amélioration et d'extension envisagées pour la suite du projet ;
-  \item l'\textbf{annexe~\ref{annexe:architecture}} décrit l'architecture technique en détail, et l'\textbf{annexe~\ref{annexe:tests}} le protocole expérimental et le résultat de chaque question du banc de test.
+  \item le \textbf{chapitre~\ref{chap:cadre-projet} (Cadre du projet)} précise le cadre académique, le rôle et les responsabilités, l'enquête menée auprès des étudiants, la démarche de réalisation, les choix techniques ainsi que les difficultés rencontrées et l'évolution personnelle ;
+  \item le \textbf{chapitre~\ref{chap:cadre-technique} (Cadre technique et état de l'art)} présente les notions théoriques fondamentales et l'étude comparative des briques clés (index vectoriels, modèles d'embedding et moteurs d'inférence) ;
+  \item le \textbf{chapitre~\ref{chap:conception} (Conception et implémentation)} détaille l'architecture, les flux de données, le pipeline RAG (BGE-M3, FAISS, Gemini), les briques techniques, les traitements, les fonctionnalités pédagogiques, la sécurité et le déploiement ;
+  \item le \textbf{chapitre~\ref{chap:resultats} (Résultats, évaluation et discussion)} expose le protocole d'évaluation, les performances, l'analyse qualitative et le traitement des hallucinations, le bilan au regard des objectifs ainsi que les limites et compromis identifiés ;
+  \item le \textbf{chapitre~\ref{chap:perspectives} (Perspectives d'évolution)} présente les pistes d'amélioration et d'extension envisagées pour la suite du projet ;
+  \item l'\textbf{annexe~\ref{annexe:architecture}} décrit l'architecture technique en détail, et l'\textbf{annexe~\ref{annexe:tests}} l'environnement de mesure et le résultat de chaque question du banc de test.
 \end{itemize}
 
 % =========================================================================
-% CHAPITRE 2
+% CHAPITRE 1
 % =========================================================================
-\chapter{Cadre du projet}
+\chapter{Cadre du projet}\label{chap:cadre-projet}
 
 \section{Cadre académique du projet}
 
@@ -778,7 +790,7 @@ Dans cette perspective, \AKORI{} a été conçu autour de l'exploitation directe
 
 Sur le plan académique, ce projet offre un terrain d'expérimentation pertinent pour articuler traitement documentaire, recherche d'information, représentation vectorielle et génération de langage naturel. Il croise ainsi plusieurs axes majeurs de la formation (programmation, gestion des données, systèmes de recherche d'information, développement web et intelligence artificielle) tout en intégrant une démarche expérimentale : les étapes de recherche et de génération sont évaluées distinctement afin de repérer les principaux coûts de traitement et d'apprécier l'effet des optimisations mises en place.
 
-\section{Rôle personnel et responsabilités}
+\section{Rôle personnel et responsabilités}\label{sec:role}
 
 Nous avons assuré seule l'ensemble du cycle de réalisation d'\AKORI{}.
 
@@ -806,18 +818,18 @@ Les premiers tests avec un LLM exécuté localement (Qwen 2.5 7B sur un GPU T4 d
 \subsection*{Intégration de l'IA, résilience et ingénierie de prompt}
 
 \begin{itemize}
-  \item \textbf{Modèle et appels.} Le modèle principal est \texttt{gemini-3.5-flash-lite}, appelé avec le SDK officiel \texttt{google-genai} \webref{genaisdk}. Les réponses du chat sont affichées en flux continu (\emph{streaming}).
+  \item \textbf{Modèle et appels.} Le modèle principal est \texttt{gemini-3.5-flash-lite}, appelé avec le SDK officiel \texttt{google-genai} \webref{GENAI-SDK}. Les réponses du chat sont affichées en flux continu (\emph{streaming}).
   \item \textbf{Consignes.} Le module de questions impose de répondre uniquement à partir des passages fournis, de les citer par leur numéro et de signaler l'absence d'information. Le résumé demande les points clés principaux du cours. Les flashcards, le quiz, la colle orale et la mindmap exigent une sortie JSON fermée, analysée par l'application avant affichage.
-  \item \textbf{Résilience.} Les erreurs temporaires (429, 500, 503) déclenchent un passage immédiat à un modèle de secours, puis de nouvelles tentatives après une pause croissante et légèrement aléatoire. L'application découvre les modèles réellement accessibles avec la clé (les modèles retirés renvoient une erreur 404), peut alterner entre plusieurs clés d'API, met en cache les réponses déjà produites et, si Gemini reste indisponible, affiche les passages du cours les plus proches de la question plutôt qu'un simple message d'erreur.
+  \item \textbf{Résilience.} Les erreurs temporaires (429, 500, 503) déclenchent un passage immédiat à un modèle de secours, puis de nouvelles tentatives après une pause croissante et légèrement aléatoire. L'application découvre les modèles réellement accessibles avec la clé (les modèles retirés renvoient une erreur 404), peut alterner entre plusieurs clés d'API (créées depuis Google AI Studio \webref{AI-STUDIO}), met en cache les réponses déjà produites et, si Gemini reste indisponible, affiche les passages du cours les plus proches de la question plutôt qu'un simple message d'erreur.
 \end{itemize}
 
 \subsection*{Interface, gestion des utilisateurs et suivi}
 
 L'interface Gradio a été entièrement personnalisée (CSS et scripts) : thème clair par défaut avec bascule vers un thème sombre, icônes vectorielles, traduction français/anglais, page de présentation avant la connexion, version adaptée au téléphone. La gestion des comptes (inscription, connexion mémorisée, profil, console d'administration) et l'isolation des données de chaque utilisateur ont été développées. Pour chaque question, l'application enregistre le temps de recherche, le temps jusqu'au premier mot et le temps total ; la console d'administration en affiche les médianes.
 
-L'ensemble du code est versionné avec Git et disponible sur le \href{\depot}{dépôt GitHub du projet AKORI} \webref{depot}. Après plusieurs restructurations, l'application tient dans un seul fichier Python (\texttt{akori.py}), accompagné d'un fichier de dépendances et d'un fichier Docker pour le déploiement.
+L'ensemble du code est versionné avec Git et disponible sur le \href{\depot}{dépôt GitHub du projet AKORI} \webref{DEPOT}. Après plusieurs restructurations, l'application tient dans un seul fichier Python (\texttt{akori.py}), accompagné d'un fichier de dépendances et d'un fichier Docker pour le déploiement.
 
-\section{Enquête exploratoire auprès des étudiants}
+\section{Enquête exploratoire auprès des étudiants}\label{sec:enquete}
 
 Afin d'ancrer les fonctionnalités d'\AKORI{} dans des besoins observés plutôt que dans de simples hypothèses, une enquête en ligne a été menée via Tally auprès d'étudiants (\textbf{40 répondants uniques} pour 74 visites et une durée moyenne de 3~min~14~s, majoritairement en Licence~3 avec 26 réponses, suivis de la Licence~2 avec 8 réponses, du Master avec 4 et de la Licence~1 avec 2).
 
@@ -830,7 +842,7 @@ Les résultats recueillis éclairent directement plusieurs orientations fonction
 
 Cette enquête conserve une portée \textbf{exploratoire} en raison de la taille de l'échantillon (40 étudiants) ; elle a servi à guider la priorisation des fonctionnalités en amont du développement, tandis que la fiabilité technique, la pertinence des réponses et les performances d'\AKORI{} sont évaluées de manière expérimentale au chapitre~\ref{chap:resultats}.
 
-\section{Démarche de réalisation}
+\section{Démarche de réalisation}\label{sec:demarche}
 
 La conduite du projet s'est appuyée sur une démarche itérative, combinant analyse du besoin, expérimentation technique et améliorations successives (figure~\ref{fig:gantt}).
 
@@ -945,9 +957,9 @@ Face aux erreurs subtiles de l'écosystème Python (incompatibilités de version
 Sur le plan théorique, l'architecture RAG apparaît comme un enchaînement linéaire simple. Son implémentation a révélé la complexité réelle cachée derrière cette abstraction. La posture a ainsi évolué de celle d'une exécutante écrivant des fonctionnalités à celle d'une conceptrice capable de diagnostiquer (distinguer une latence de recherche d'une latence d'inférence), d'arbitrer à partir de compromis explicites (accepter une dépendance à une API pour réduire fortement le temps de réponse) et d'optimiser en continu (taille des prompts, paramètre $k$, seuil de pertinence).
 
 % =========================================================================
-% CHAPITRE 3
+% CHAPITRE 2
 % =========================================================================
-\chapter{Cadre technique et état de l'art}
+\chapter{Cadre technique et état de l'art}\label{chap:cadre-technique}
 
 \section{Principes théoriques et concepts clés}
 
@@ -1069,7 +1081,7 @@ FAISS ne peut pas rédiger, et Gemini ne connaît pas les cours de l'étudiant :
 
 Un document complet dépasse la taille optimale d'entrée d'un modèle d'embedding. Il est donc découpé en segments de taille contrôlée (800 caractères dans \AKORI{}) avec un chevauchement (80 caractères), qui garantit que les concepts situés à la frontière de deux segments ne perdent pas leur contexte.
 
-\section{État de l'art et étude comparative}
+\section{État de l'art et étude comparative}\label{sec:etat-art}
 
 La conception d'\AKORI{} exige une évaluation des technologies disponibles à chaque niveau de la chaîne. L'objectif est d'obtenir un compromis entre temps de réponse, faible consommation de ressources, simplicité de déploiement et confidentialité des données pédagogiques.
 
@@ -1144,14 +1156,14 @@ Coût & Achat ou location d'un GPU & À l'usage (niveau gratuit disponible) \\ \
 Confidentialité & Traitement entièrement sur la machine & Soumise aux conditions de l'API \\ \hline
 \end{longtable}}
 
-Les valeurs de ce tableau sont indicatives : elles dépendent du matériel, de la connexion réseau, de la taille du modèle et des conditions d'accès à l'API \webref{geminidoc}.
+Les valeurs de ce tableau sont indicatives : elles dépendent du matériel, de la connexion réseau, de la taille du modèle et des conditions d'accès à l'API \webref{GEMINI-API}.
 
 \textbf{Synthèse des choix.} Gemini a été retenu comme moteur génératif, avec une chaîne de modèles de secours (\texttt{gemini-3.1-flash-lite}, puis les versions 2.5 et 2.0) utilisée automatiquement en cas d'indisponibilité. FAISS assure la recherche des passages, BGE-M3 la vectorisation des textes et des questions, et Gemini la rédaction. L'association de ces technologies constitue le mécanisme RAG d'\AKORI{} : une recherche fondée sur le contenu des supports, combinée aux capacités de rédaction d'un modèle de langage, sans exigence de GPU pour la génération.
 
 % =========================================================================
-% CHAPITRE 4
+% CHAPITRE 3
 % =========================================================================
-\chapter{Conception et implémentation}
+\chapter{Conception et implémentation}\label{chap:conception}
 
 \section{Architecture générale}
 
@@ -1193,10 +1205,6 @@ Le flux de données suit une chaîne de transformation continue : importation du
   \label{fig:flux}
 \end{figure}
 
-\begin{quote}
-\small
-\textbf{Détail du flux :} PDF de l'étudiant $\rightarrow$ texte par page (PyMuPDF / OCR) $\rightarrow$ fragments + métadonnées (page, section) $\rightarrow$ vecteurs BGE-M3 $\rightarrow$ index FAISS (stockage utilisateur). Question $\rightarrow$ vecteur $\rightarrow$ $k = 4$ passages $\rightarrow$ seuil $\rightarrow$ prompt $\rightarrow$ Gemini $\rightarrow$ réponse + sources $\rightarrow$ historique et journal de révision.
-\end{quote}
 
 \section{Architecture fonctionnelle et pipeline détaillé}
 
@@ -1211,13 +1219,13 @@ Le schéma ci-dessous détaille l'articulation entre la couche d'ingestion docum
 
 \subsection{Modèle d'embedding (BGE-M3)}
 
-Développé par le BAAI, BGE-M3 (\emph{Multi-Linguality, Multi-Functionality, Multi-Granularity}) repose sur une architecture dérivée de XLM-RoBERTa et un entraînement par auto-distillation des connaissances \cite{chen2024bgem3}. Il prend en charge plus de 100 langues, combine recherche dense, éparse et multi-vectorielle, et accepte des séquences jusqu'à 8192 jetons. \AKORI{} utilise le modèle publié sur Hugging Face \webref{bgem3}, chargé par la bibliothèque Sentence-Transformers \webref{sbert}.
+Développé par le BAAI, BGE-M3 (\emph{Multi-Linguality, Multi-Functionality, Multi-Granularity}) repose sur une architecture dérivée de XLM-RoBERTa et un entraînement par auto-distillation des connaissances \cite{chen2024bgem3}. Il prend en charge plus de 100 langues, combine recherche dense, éparse et multi-vectorielle, et accepte des séquences jusqu'à 8192 jetons. \AKORI{} utilise le modèle publié sur Hugging Face \webref{BGE-M3}, chargé par la bibliothèque Sentence-Transformers \webref{SBERT}.
 
 \AKORI{} en exploite la branche dense : chaque fragment est projeté dans un espace de 1024 dimensions, avec des vecteurs normalisés. Ce choix améliore la discrimination des passages sur des cours en français et réduit les faux positifs lors de la recherche. Sans GPU, l'indexation d'un long document reste plus lente qu'avec un modèle léger ; l'indexation peut être préparée à l'avance (mode \texttt{-{}-build}).
 
 \subsection{Moteur d'indexation et de recherche (FAISS)}
 
-FAISS \webref{faiss} constitue le moteur d'indexation géométrique de l'application. Les vecteurs de 1024 dimensions de chaque cours sont conservés dans un index chargé en mémoire vive à sa première utilisation.
+FAISS \webref{FAISS} constitue le moteur d'indexation géométrique de l'application. Les vecteurs de 1024 dimensions de chaque cours sont conservés dans un index chargé en mémoire vive à sa première utilisation.
 
 Lorsqu'un étudiant soumet une question :
 \begin{enumerate}[nosep]
@@ -1229,21 +1237,21 @@ La recherche exacte (index plat) suffit pour quelques milliers de fragments : la
 
 \subsection{Moteur génératif (Gemini)}
 
-L'API Gemini \webref{geminidoc} intervient à l'extrémité du pipeline. Elle reçoit un prompt contenant les passages numérotés et la question, et transforme ces extraits en explication pédagogique, sans dépasser le cadre des informations fournies. Le modèle principal est \texttt{gemini-3.5-flash-lite}, appelé via le SDK officiel \texttt{google-genai}, avec une chaîne de modèles de secours et les mécanismes de résilience décrits au chapitre~2. Les fonctions de révision utilisent des sorties JSON, vérifiées par l'application avant affichage.
+L'API Gemini \webref{GEMINI-API} intervient à l'extrémité du pipeline. Elle reçoit un prompt contenant les passages numérotés et la question, et transforme ces extraits en explication pédagogique, sans dépasser le cadre des informations fournies. Le modèle principal est \texttt{gemini-3.5-flash-lite}, appelé via le SDK officiel \texttt{google-genai}, avec une chaîne de modèles de secours et les mécanismes de résilience décrits à la section~\ref{sec:role}. Les fonctions de révision utilisent des sorties JSON, vérifiées par l'application avant affichage.
 
-\section{Briques techniques}
+\section{Briques techniques}\label{sec:briques}
 
 \subsection{Interface utilisateur (Gradio)}
 
-Gradio \webref{gradio} constitue la couche de présentation. Écrit en Python, il relie directement les composants graphiques aux fonctions de traitement, sans couche d'API REST distincte \cite{abid2019gradio}. Il prend en charge l'affichage progressif des réponses (\emph{streaming}). L'interface a été personnalisée par des feuilles de style et des scripts : navigation latérale, icônes vectorielles, thème clair ou sombre, traduction française et anglaise, page de présentation avant la connexion et mise en page dédiée au téléphone.
+Gradio \webref{GRADIO} constitue la couche de présentation. Écrit en Python, il relie directement les composants graphiques aux fonctions de traitement, sans couche d'API REST distincte \cite{abid2019gradio}. Il prend en charge l'affichage progressif des réponses (\emph{streaming}). L'interface a été personnalisée par des feuilles de style et des scripts : navigation latérale, icônes vectorielles, thème clair ou sombre, traduction française et anglaise, page de présentation avant la connexion et mise en page dédiée au téléphone.
 
 \subsection{Extraction du texte (PyMuPDF et OCR)}
 
-L'ingestion repose sur PyMuPDF \webref{pymupdf}, plus rapide que pypdf ou pdfplumber. Le texte est extrait page par page. Lorsqu'une page contient moins de 20 caractères mais une image, elle est considérée comme scannée et transmise à l'OCR : Tesseract \cite{smith2007tesseract} \webref{tesseract} en français et en anglais s'il est installé, sinon Gemini Vision. Au-delà de 80 pages scannées, les pages suivantes sont ignorées pour borner le temps de traitement.
+L'ingestion repose sur PyMuPDF \webref{PYMUPDF}, plus rapide que pypdf ou pdfplumber. Le texte est extrait page par page. Lorsqu'une page contient moins de 20 caractères mais une image, elle est considérée comme scannée et transmise à l'OCR : Tesseract \cite{smith2007tesseract} \webref{TESSERACT} en français et en anglais s'il est installé, sinon Gemini Vision. Au-delà de 80 pages scannées, les pages suivantes sont ignorées pour borner le temps de traitement.
 
 \subsection{Découpage structuré}
 
-Après l'extraction textuelle du PDF, \AKORI{} découpe le contenu en fragments (\emph{chunks}) via \texttt{RecursiveCharacterTextSplitter} (LangChain \webref{langchain}). Plutôt que de couper à longueur fixe, cet outil suit une hiérarchie de séparateurs naturels (paragraphes, retours à la ligne, espaces, puis caractères) afin de préserver le sens et limiter les coupures brusques.
+Après l'extraction textuelle du PDF, \AKORI{} découpe le contenu en fragments (\emph{chunks}) via \texttt{RecursiveCharacterTextSplitter} (LangChain \webref{LANGCHAIN}). Plutôt que de couper à longueur fixe, cet outil suit une hiérarchie de séparateurs naturels (paragraphes, retours à la ligne, espaces, puis caractères) afin de préserver le sens et limiter les coupures brusques.
 
 Le découpage est réalisé page par page afin de garder le lien avec la page d'origine et d'éviter de mélanger des pages distinctes, avec les paramètres suivants :
 \begin{itemize}
@@ -1253,7 +1261,7 @@ Le découpage est réalisé page par page afin de garder le lien avec la page d'
 
 Chaque fragment est enrichi de métadonnées (\textbf{numéro de page}, \textbf{titre de section} et \textbf{texte du fragment}) qui garantissent la traçabilité et l'affichage des sources lors de la réponse. Les fragments sont ensuite vectorisés par \textbf{BGE-M3} et stockés dans \textbf{FAISS} pour la recherche sémantique.
 
-\section{Traitements détaillés}
+\section{Traitements détaillés}\label{sec:traitements}
 
 \subsection{Indexation d'un document}
 
@@ -1268,7 +1276,7 @@ L'importation d'un document suit les étapes suivantes (figure~\ref{fig:orga-ind
 
 \subsection{Traitement d'une question}
 
-Le traitement d'une question (figures~\ref{fig:orga-question} et~\ref{fig:sequence}) se déroule ainsi :
+Le traitement d'une question (figure~\ref{fig:orga-question} ; diagramme de séquence en annexe, figure~\ref{fig:sequence}) se déroule ainsi :
 \begin{enumerate}
   \item \textbf{Cache} : si la même question a déjà été posée sur le même cours, la réponse enregistrée est réaffichée.
   \item \textbf{Portée} : l'étudiant choisit de chercher dans le cours actif, dans tout son module ou dans tout son espace.
@@ -1286,13 +1294,6 @@ Le traitement d'une question (figures~\ref{fig:orga-question} et~\ref{fig:sequen
   \includegraphics[width=0.39\textwidth,trim=0 0.8cm 0 0,clip]{Passage.png}
   \caption{Organigramme détaillé du traitement d'une question}
   \label{fig:orga-question}
-\end{figure}
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=\textwidth,trim=0.1cm 0.2cm 0.1cm 0.2cm,clip]{sequence_question.png}
-  \caption{Diagramme de séquence d'une question}
-  \label{fig:sequence}
 \end{figure}
 
 \subsection{Plan de révision intelligent}
@@ -1313,13 +1314,13 @@ Le plan de révision est construit par un assistant en cinq étapes : contexte (
   \label{fig:orga-plan}
 \end{figure}
 
-\section{Fonctionnalités pédagogiques}
+\section{Fonctionnalités pédagogiques}\label{sec:fonctionnalites}
 
 \begin{itemize}
   \item \textbf{Résumé} : points clés principaux du cours, dans la langue choisie, conservés avec le document.
   \item \textbf{Flashcards} : au moins sept cartes question-réponse en mode « roulette » ; l'étudiant indique « Je savais » ou « À revoir », ce qui alimente sa progression et son plan.
   \item \textbf{Quiz (QCM)} : cinq questions avec explication ; toucher une réponse affiche immédiatement la correction, et un glissement vers la gauche fait passer à la question suivante. Les erreurs sont rattachées à une notion pour la carte des lacunes.
-  \item \textbf{Colle orale} : \AKORI{} choisit un passage du cours et pose une question ouverte ; l'étudiant répond à l'écrit ou à la voix (dictée par la reconnaissance vocale du navigateur \webref{webspeech}). La réponse est notée sur 10 d'après le cours, avec les points manquants et la page à relire.
+  \item \textbf{Colle orale} : \AKORI{} choisit un passage du cours et pose une question ouverte ; l'étudiant répond à l'écrit ou à la voix (dictée par la reconnaissance vocale du navigateur \webref{WEB-SPEECH}). La réponse est notée sur 10 d'après le cours, avec les points manquants et la page à relire.
   \item \textbf{Mindmap} : carte mentale du cours (thème central, grandes notions, sous-notions) générée à partir des pages, affichée en SVG avec des branches repliables ; une carte simplifiée est construite à partir des sections si l'IA est indisponible.
   \item \textbf{À revoir} : réponses épinglées depuis l'assistant, rangées par cours.
   \item \textbf{Modules et semestres} : regroupement de plusieurs cours d'une même matière, importation de plusieurs fichiers à la fois, interrogation simultanée de plusieurs unités d'enseignement.
@@ -1336,32 +1337,52 @@ La gestion des comptes et la protection des données reposent sur les mécanisme
 \begin{itemize}
   \item \textbf{Comptes} : inscription par adresse e-mail, connexion mémorisée par jeton, accueil en quatre étapes (prénom, niveau, objectif, langue), profil avec photo.
   \item \textbf{Adresses e-mail utilisables} : contrôle du format, détection des fautes de frappe courantes sur les domaines, refus des adresses jetables et vérification de l'existence du domaine.
-  \item \textbf{Mots de passe} : dérivation PBKDF2-SHA256 \webref{hashlib} avec sel aléatoire et 200\,000 itérations ; seuls le sel et l'empreinte sont stockés.
+  \item \textbf{Mots de passe} : dérivation PBKDF2-SHA256 \webref{HASHLIB} avec sel aléatoire et 200\,000 itérations ; seuls le sel et l'empreinte sont stockés.
   \item \textbf{Isolation} : chaque utilisateur dispose de son propre dossier (cours, index, historique, plan, journal) ; chaque action s'exécute dans le contexte du compte connecté.
   \item \textbf{Administration} : liste des comptes, activation, changement de rôle, mot de passe temporaire, test de la connexion à Gemini, médianes des temps de réponse, sauvegarde et maintenance des données. Un onglet de diagnostic teste en conditions réelles chaque fonction qui appelle Gemini (assistant, flashcards, quiz, mindmap, résumé), sur le PDF qui sera utilisé, sans rien enregistrer dans aucun compte. En déploiement public, aucun mot de passe administrateur par défaut n'est utilisé.
 \end{itemize}
 
 \section{Déploiement et accès multiplateforme}
 
-Le code source, la documentation d'installation et le banc de test sont rassemblés dans le dépôt GitHub du projet \webref{depot}. \AKORI{} est conçu pour s'exécuter selon deux modalités complémentaires :
+Le code source, la documentation d'installation et le banc de test sont rassemblés dans le dépôt GitHub du projet \webref{DEPOT}. \AKORI{} est conçu pour s'exécuter selon deux modalités complémentaires :
 
 \begin{itemize}
-  \item \textbf{Google Colab} \webref{colab} (mode utilisé pour l'expérimentation et la démonstration) : exécution du notebook dans l'environnement Colab, génération d'un lien d'accès temporaire vers l'interface et sauvegarde des données sur le Google Drive de l'utilisateur ;
-  \item \textbf{Serveur ou conteneur Docker} (architecture prévue pour l'hébergement continu) : un fichier \texttt{Dockerfile} permet de déployer l'application, par exemple sur un serveur ou sur Hugging Face Spaces \webref{hfspaces}, avec une adresse dédiée, un stockage persistant (\texttt{/data}) et le chargement de la clé d'API ainsi que du mot de passe administrateur via des variables d'environnement.
+  \item \textbf{Google Colab} \webref{COLAB} (mode utilisé pour l'expérimentation et la démonstration) : exécution du notebook dans l'environnement Colab, génération d'un lien d'accès temporaire vers l'interface et sauvegarde des données sur le Google Drive de l'utilisateur ;
+  \item \textbf{Serveur ou conteneur Docker} (architecture prévue pour l'hébergement continu) : un fichier \texttt{Dockerfile} permet de déployer l'application, par exemple sur un serveur ou sur Hugging Face Spaces \webref{HF-SPACES}, avec une adresse dédiée, un stockage persistant (\texttt{/data}) et le chargement de la clé d'API ainsi que du mot de passe administrateur via des variables d'environnement.
 \end{itemize}
 
 L'interface s'adapte à la taille de l'écran : sur téléphone, le menu devient un tiroir ouvert par un bouton, les pages occupent toute la largeur et les commandes sont dimensionnées pour le toucher. L'application peut être ajoutée à l'écran d'accueil du téléphone, ce qui permet aux étudiants qui ne disposent pas d'ordinateur de l'utiliser.
 
 % =========================================================================
-% CHAPITRE 5
+% CHAPITRE 4
 % =========================================================================
 \chapter{Résultats, évaluation et discussion}\label{chap:resultats}
 
-\section{Évaluation des performances}
+\section{Protocole d'évaluation}\label{sec:protocole}
 
-L'objectif était d'offrir une révision interactive sans compromettre la rigueur pédagogique. Pour chaque question, l'application relève le temps de recherche, le temps jusqu'au premier mot affiché et le temps de réponse complète ; la console d'administration en présente les médianes et le 95\textsuperscript{e} centile.
+Les mesures de la version finale ont été produites par le banc de test \texttt{rapport/benchmark\_akori.py}, qui appelle les fonctions réelles d'\AKORI{} (extraction, découpage 800/80, BGE-M3, FAISS, $k=4$, seuil 0,30, pipeline de réponse) plutôt qu'une réimplémentation. Le cours de test est une version de travail de ce rapport au format PDF (\IdxPages{} pages, \IdxFragments{} fragments indexés). Les mesures ont été faites le \BenchDate{} dans un conteneur Linux à \BenchCPU{} processeurs virtuels, \BenchMateriel{} ; l'environnement complet et la procédure de reproduction figurent en annexe~\ref{annexe:tests}.
 
-\textbf{Protocole.} Les mesures de la version finale ont été produites par le banc de test \texttt{rapport/benchmark\_akori.py}, qui appelle les fonctions réelles d'\AKORI{} (extraction, découpage 800/80, BGE-M3, FAISS, $k=4$, seuil 0,30, pipeline de réponse). Le cours de test est une version de travail de ce rapport au format PDF (\IdxPages{} pages), interrogé avec \RechN{} questions réparties en quatre séries : \SeuilCoursN{} questions dont la réponse figure dans le cours, \SeuilRefoN{} questions reformulées avec d'autres mots, \SeuilAbsN{} questions proches du sujet mais dont la réponse est absente du cours, et \SeuilHorsN{} questions hors sujet. Les mesures ont été faites le \BenchDate{} dans un conteneur Linux à \BenchCPU{} processeurs virtuels, \BenchMateriel. La liste des questions et le résultat de chacune figurent en annexe~\ref{annexe:tests}. Le tableau~\ref{tab:latences} compare le prototype local et la version finale.
+\textbf{Jeu de questions.} Afin de mesurer à la fois la précision de la recherche sémantique et la capacité du système à éviter les réponses non fondées, le jeu d'évaluation (\RechN{} questions) est structuré en quatre séries :
+\begin{itemize}
+  \item \textbf{questions directes issues du cours} (\SeuilCoursN{} questions) : requêtes portant explicitement sur des notions présentes dans le document, chacune associée à un ou plusieurs marqueurs de réponse attendus (par exemple « 800 » ou « PBKDF2 ») ;
+  \item \textbf{questions reformulées} (\SeuilRefoN{} questions) : mêmes notions, formulées avec un vocabulaire différent afin de tester la compréhension sémantique au-delà de la correspondance lexicale ;
+  \item \textbf{questions proches du sujet sans réponse dans le cours} (\SeuilAbsN{} questions) : questions liées au domaine d'\AKORI{} dont la réponse est absente du document (absence vérifiée dans le texte intégral du PDF) ;
+  \item \textbf{questions hors sujet} (\SeuilHorsN{} questions) : requêtes portant sur des domaines étrangers au cours (culture générale, sciences, cuisine, sport, etc.).
+\end{itemize}
+
+\textbf{Métriques relevées.} Pour chaque question, le banc enregistre :
+\begin{enumerate}[nosep]
+  \item la similarité cosinus du meilleur passage ;
+  \item la présence d'un passage pertinent parmi les $k = 4$ fragments retenus, un passage étant jugé pertinent s'il contient au moins l'un des marqueurs attendus (critère automatique strict, qui ne valide pas une reformulation implicite) ;
+  \item la décision du seuil de pertinence (question acceptée ou refusée sans appel au modèle) ;
+  \item les temps de recherche, jusqu'au premier mot et de réponse complète ;
+  \item lorsque l'API Gemini est accessible, la réponse finale : « juste » si l'élément attendu est restitué, « refus » lorsque \AKORI{} signale que l'information ne figure pas dans le document.
+\end{enumerate}
+L'indexation est mesurée à part, sur le cours complet puis, pour isoler le coût de l'OCR, sur ses \OcrPages{} premières pages converties en images sans couche de texte.
+
+\section{Évaluation des performances}\label{sec:perf}
+
+L'objectif était d'offrir une révision interactive sans compromettre la rigueur pédagogique. Pour chaque question, l'application relève le temps de recherche, le temps jusqu'au premier mot affiché et le temps de réponse complète ; la console d'administration en présente les médianes et le 95\textsuperscript{e} centile. Le tableau~\ref{tab:latences} compare le prototype local et la version finale.
 
 {\renewcommand{\arraystretch}{1.25}
 \begin{longtable}{>{\raggedright\arraybackslash}p{0.27\textwidth}|>{\raggedright\arraybackslash}p{0.25\textwidth}|>{\raggedright\arraybackslash}p{0.25\textwidth}|>{\raggedright\arraybackslash}p{0.14\textwidth}}
@@ -1409,7 +1430,29 @@ Réponse complète & 10 à 20 s & \siGemini{\GemTotal~s (médiane), \GemTotalPq~
 
 \section{Évaluation qualitative et traitement des hallucinations}
 
-Pour mesurer la fiabilité pédagogique d'\AKORI{}, les quatre séries de questions décrites plus haut ont été soumises au système. L'évaluation porte sur deux niveaux : d'abord la recherche sémantique (le passage pertinent figure-t-il parmi les quatre retenus, et le seuil de similarité laisse-t-il passer la requête ?), puis la qualité de la réponse produite par Gemini. Un passage est considéré comme pertinent lorsqu'il contient l'élément attendu (par exemple « 800 » pour la taille des fragments) ; ce critère automatique est strict, car il ne valide pas une reformulation implicite.
+Pour mesurer la fiabilité pédagogique d'\AKORI{}, les quatre séries de questions décrites à la section~\ref{sec:protocole} ont été soumises au système. L'évaluation porte sur deux niveaux : d'abord la recherche sémantique (le passage pertinent figure-t-il parmi les quatre retenus, et le seuil de similarité laisse-t-il passer la requête ?), puis la qualité de la réponse produite par Gemini. Le tableau~\ref{tab:plages-similarite} donne, pour chaque série, la plage des similarités du meilleur passage.
+
+{\renewcommand{\arraystretch}{1.3}
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{table}[H]
+\centering
+\caption{Plages de similarité cosinus du meilleur passage, par catégorie de questions}
+\label{tab:plages-similarite}
+\begin{tabularx}{\textwidth}{l c c c X}
+\toprule
+\rowcolor{AkoriBlue}
+\textbf{\color{white}Catégorie} & \textbf{\color{white}Effectif} & \textbf{\color{white}Plage} & \textbf{\color{white}Médiane} & \textbf{\color{white}Observation principale} \\
+\midrule
+Questions directes & \SeuilCoursN & \SeuilCoursMin{} -- \SeuilCoursMax & \SeuilCoursMed & Toutes acceptées par le seuil \\
+\addlinespace
+Questions reformulées & \SeuilRefoN & \SeuilRefoMin{} -- \SeuilRefoMax & \SeuilRefoMed & Toutes acceptées, scores un peu plus faibles \\
+\addlinespace
+Réponse absente & \SeuilAbsN & \SeuilAbsMin{} -- \SeuilAbsMax & \SeuilAbsMed & Même zone que les questions du cours \\
+\addlinespace
+Hors sujet & \SeuilHorsN & \SeuilHorsMin{} -- \SeuilHorsMax & \SeuilHorsMed & \SeuilHorsRefus{} sur \SeuilHorsN{} sous le seuil de 0,30 \\
+\bottomrule
+\end{tabularx}
+\end{table}}
 
 \textbf{Scénario A : question présente dans le cours} (« Quelle est la taille des fragments lors du découpage du texte ? »). Le meilleur passage atteint une similarité de 0,70 et contient la réponse ; sous chaque réponse, l'étudiant peut consulter les extraits mobilisés (page et section). Sur les \SeuilCoursN{} questions de cette série, le passage attendu figure parmi les quatre premiers dans \SeuilCoursRappel{} cas (\SeuilCoursRappelPct~\%).
 
@@ -1455,7 +1498,29 @@ Hors sujet & \SeuilHorsN & Refus final (seuil ou consigne) & \siGemini{\GemHorsR
 
 \textbf{Génération des outils de révision.} Les flashcards, le quiz et la mindmap sont produits à partir d'un échantillon de passages du cours et d'une consigne interdisant les notions extérieures ; leur format JSON est vérifié avant affichage. Ces productions n'ont pas fait l'objet d'une évaluation chiffrée.
 
-\section{Limites identifiées et compromis}
+\section{Bilan au regard des objectifs}\label{sec:bilan-objectifs}
+
+Le tableau~\ref{tab:bilan-objectifs} reprend les cinq objectifs fixés en introduction, avec la méthode de vérification retenue pour chacun et le résultat obtenu. Les cellules qui dépendent de l'API Gemini se complètent automatiquement lorsque le banc de test est relancé avec une clé valide.
+
+{\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.18\textwidth}|>{\raggedright\arraybackslash}p{0.24\textwidth}|>{\raggedright\arraybackslash}p{0.30\textwidth}|>{\raggedright\arraybackslash}p{0.18\textwidth}}
+\caption{Bilan des objectifs du projet}\label{tab:bilan-objectifs}\\
+\hline
+\rowcolor{AkoriBlue}
+\textbf{\color{white}Objectif} & \textbf{\color{white}Vérification} & \textbf{\color{white}Résultat obtenu} & \textbf{\color{white}Bilan} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{AkoriBlue}
+\textbf{\color{white}Objectif} & \textbf{\color{white}Vérification} & \textbf{\color{white}Résultat obtenu} & \textbf{\color{white}Bilan} \\ \hline
+\endhead
+1. Ancrer les réponses dans les supports & Passage attendu parmi les 4 transmis ; temps d'indexation avec et sans OCR & Passage retrouvé pour \SeuilCoursRappelPct~\% des questions directes et \SeuilRefoRappelPct~\% des reformulées ; indexation en \IdxDuree~s pour \IdxPages{} pages, +\OcrSurcout~s par page scannée & Atteint ; rappel à renforcer sur les reformulations \\ \hline
+2. Recherche sémantique rapide & Temps de recherche (encodage et FAISS), sur processeur seul & \RechMed~ms en médiane, \RechPq~ms au 95\textsuperscript{e} centile & Atteint \\ \hline
+3. Contrôler la pertinence & Refus par le seuil sur les séries « absente » et « hors sujet » ; balayage du seuil & Aucune question du cours refusée à tort ; \SeuilHorsRefus{} questions hors sujet sur \SeuilHorsN{} et \SeuilAbsRefus{} sur \SeuilAbsN{} « absentes » arrêtées par le seuil ; refus final \siGemini{de \GemAbsRefusPct~\% (absentes)}{non mesuré} & Partiel : la consigne d'ancrage reste indispensable \\ \hline
+4. Réactivité & Temps jusqu'au premier mot et réponse complète, comparés au prototype & Étapes de reformulation et de filtrage supprimées ; réponse complète \siGemini{en \GemTotal~s (médiane)}{non mesurée (API inaccessible pendant le banc)} & \siGemini{Atteint}{Recherche : atteint ; génération : à mesurer} \\ \hline
+5. Révision active et suivi & Vérification fonctionnelle, formats JSON contrôlés, diagnostic en conditions réelles & Résumé, flashcards, quiz, colle orale, carte mentale, plan de révision, historique et carte des lacunes opérationnels & Atteint sur le plan fonctionnel ; effet pédagogique non mesuré \\ \hline
+\end{longtable}}
+
+\section{Limites identifiées et compromis}\label{sec:limites}
 
 \textbf{Dépendance à l'API.} La génération nécessite une connexion Internet, une clé d'API et le respect des quotas, malgré les modèles et réponses de secours ; une exécution locale exigerait un matériel souvent hors de portée des étudiants.
 
@@ -1474,7 +1539,7 @@ Hors sujet & \SeuilHorsN & Refus final (seuil ou consigne) & \siGemini{\GemHorsR
 \textbf{Portée de l'évaluation.} L'étude porte sur un seul cours et \RechN{} questions avec évaluation automatique par mots attendus, sans test multi-cours ni mesure des outils de révision ; elle devra être étendue à d'autres cours, disciplines et étudiants.
 
 % =========================================================================
-% CHAPITRE 6
+% CHAPITRE 5
 % =========================================================================
 \chapter{Perspectives d'évolution}\label{chap:perspectives}
 
@@ -1619,13 +1684,7 @@ Ces évolutions feraient progresser \AKORI{} d'un assistant proposant des activi
   \item \textbf{Modèle réduit embarqué} : affinage d'un petit modèle de langage (Phi-3, Gemma 2B) pour une génération sur l'appareil, sans dépendance au cloud.
 \end{itemize}
 
-\section{Conclusion des perspectives}
-
-Les perspectives d'\AKORI{} visent à renforcer progressivement la fiabilité du système, la pertinence des réponses et l'efficacité de l'accompagnement pédagogique. Sur le plan documentaire, l'amélioration du prétraitement des images, de l'analyse de mise en page et de la reconnaissance des formules permettra de mieux exploiter les supports complexes ou numérisés. Sur le plan de la recherche, l'adoption d'une approche hybride (sémantique et lexicale) renforcera la précision sur les termes techniques, acronymes et références exactes.
-
-L'adaptation pédagogique pourra être approfondie en exploitant davantage les résultats des quiz, \emph{flashcards} et colles orales afin de cibler les lacunes et d'ajuster le parcours au rythme de chaque étudiant. Ces évolutions s'appuieront sur des optimisations techniques (indexation, traitement en arrière-plan, stockage persistant en ligne), ainsi que sur une évaluation expérimentale élargie à d'autres disciplines et profils, incluant la protection des données et la disponibilité des services externes.
-
-À terme, l'enjeu est moins d'ajouter de nouvelles fonctions que de consolider l'existant par des validations itératives, afin de faire d'\AKORI{} un outil fiable et accessible au service de la compréhension et de la mémorisation des étudiants.
+\textbf{En résumé}, ces perspectives visent moins à ajouter de nouvelles fonctions qu'à consolider l'existant : mieux exploiter les supports complexes ou numérisés, renforcer la précision de la recherche sur les termes techniques, et ajuster le parcours au rythme de chaque étudiant, chaque évolution étant validée par une évaluation élargie à d'autres cours, disciplines et profils avant son intégration.
 
 % =========================================================================
 % CONCLUSION GÉNÉRALE
@@ -1668,25 +1727,25 @@ Ce projet a été l'occasion de passer d'une logique d'assemblage de code à une
 \chapter*{Webographie}
 \addcontentsline{toc}{chapter}{Webographie}
 
-Documentations et ressources en ligne utilisées pour la réalisation d'\AKORI{}, citées dans le texte sous la forme [W$n$].
+Documentations et ressources en ligne utilisées pour la réalisation d'\AKORI{}, citées dans le texte par un identifiant propre de la forme [W-NOM] (par exemple \webref{FAISS}), afin de ne pas les confondre avec les références bibliographiques numérotées [1], [2], etc.
 
-\begin{enumerate}[label={[W\arabic*]},ref={W\arabic*},leftmargin=3.2em,itemsep=0.35em]
-  \item\label{web:depot} \textbf{Dépôt du projet AKORI} (code source, README, captures d'écran, banc de test). Disponible sur : \url{https://github.com/rafalimanananomeniavoedmjohana-bit/AKORI} (consulté le 25 novembre 2026).
-  \item\label{web:genaisdk} Google. \textit{Google Gen AI SDK for Python} (\texttt{google-genai}). Disponible sur : \url{https://googleapis.github.io/python-genai/} (consulté le 12 novembre 2026).
-  \item\label{web:geminidoc} Google. \textit{Gemini API documentation} (modèles, quotas, génération en flux). Disponible sur : \url{https://ai.google.dev/gemini-api/docs} (consulté le 12 novembre 2026).
-  \item\label{web:aistudio} Google. \textit{Google AI Studio} (création d'une clé d'API Gemini). Disponible sur : \url{https://aistudio.google.com/apikey} (consulté le 10 novembre 2026).
-  \item\label{web:bgem3} BAAI. \textit{BAAI/bge-m3}, fiche du modèle sur Hugging Face. Disponible sur : \url{https://huggingface.co/BAAI/bge-m3} (consulté le 14 novembre 2026).
-  \item\label{web:sbert} \textit{Sentence-Transformers documentation}. Disponible sur : \url{https://www.sbert.net/} (consulté le 14 novembre 2026).
-  \item\label{web:faiss} Meta AI Research. \textit{FAISS : A library for efficient similarity search}, dépôt et wiki. Disponible sur : \url{https://github.com/facebookresearch/faiss} (consulté le 15 novembre 2026).
-  \item\label{web:langchain} LangChain. \textit{LangChain Python documentation} (chargeurs, découpage, magasins vectoriels). Disponible sur : \url{https://python.langchain.com/docs/} (consulté le 15 novembre 2026).
-  \item\label{web:pymupdf} Artifex. \textit{PyMuPDF documentation}. Disponible sur : \url{https://pymupdf.readthedocs.io/} (consulté le 16 novembre 2026).
-  \item\label{web:tesseract} \textit{Tesseract OCR documentation}. Disponible sur : \url{https://tesseract-ocr.github.io/} (consulté le 16 novembre 2026).
-  \item\label{web:gradio} Gradio. \textit{Gradio documentation}. Disponible sur : \url{https://www.gradio.app/docs} (consulté le 18 novembre 2026).
-  \item\label{web:webspeech} Mozilla. \textit{Web Speech API}, MDN Web Docs. Disponible sur : \url{https://developer.mozilla.org/fr/docs/Web/API/Web_Speech_API} (consulté le 20 novembre 2026).
-  \item\label{web:hashlib} Python Software Foundation. \textit{hashlib : fonctions de hachage et PBKDF2}, documentation de Python~3. Disponible sur : \url{https://docs.python.org/3/library/hashlib.html} (consulté le 20 novembre 2026).
-  \item\label{web:colab} Google. \textit{Google Colaboratory}. Disponible sur : \url{https://colab.research.google.com/} (consulté le 20 novembre 2026).
-  \item\label{web:hfspaces} Hugging Face. \textit{Docker Spaces}, documentation du Hub. Disponible sur : \url{https://huggingface.co/docs/hub/spaces-sdks-docker} (consulté le 20 novembre 2026).
-\end{enumerate}
+\begin{itemize}[leftmargin=3.2cm,labelwidth=3.0cm,labelsep=0.2cm,align=left,font=\small,itemsep=0.35em]
+  \webitem{DEPOT} \textbf{Dépôt du projet AKORI} (code source, README, captures d'écran, banc de test). Disponible sur : \url{https://github.com/rafalimanananomeniavoedmjohana-bit/AKORI} (consulté le 25 novembre 2026).
+  \webitem{GENAI-SDK} Google. \textit{Google Gen AI SDK for Python} (\texttt{google-genai}). Disponible sur : \url{https://googleapis.github.io/python-genai/} (consulté le 12 novembre 2026).
+  \webitem{GEMINI-API} Google. \textit{Gemini API documentation} (modèles, quotas, génération en flux). Disponible sur : \url{https://ai.google.dev/gemini-api/docs} (consulté le 12 novembre 2026).
+  \webitem{AI-STUDIO} Google. \textit{Google AI Studio} (création d'une clé d'API Gemini). Disponible sur : \url{https://aistudio.google.com/apikey} (consulté le 10 novembre 2026).
+  \webitem{BGE-M3} BAAI. \textit{BAAI/bge-m3}, fiche du modèle sur Hugging Face. Disponible sur : \url{https://huggingface.co/BAAI/bge-m3} (consulté le 14 novembre 2026).
+  \webitem{SBERT} \textit{Sentence-Transformers documentation}. Disponible sur : \url{https://www.sbert.net/} (consulté le 14 novembre 2026).
+  \webitem{FAISS} Meta AI Research. \textit{FAISS : A library for efficient similarity search}, dépôt et wiki. Disponible sur : \url{https://github.com/facebookresearch/faiss} (consulté le 15 novembre 2026).
+  \webitem{LANGCHAIN} LangChain. \textit{LangChain Python documentation} (chargeurs, découpage, magasins vectoriels). Disponible sur : \url{https://python.langchain.com/docs/} (consulté le 15 novembre 2026).
+  \webitem{PYMUPDF} Artifex. \textit{PyMuPDF documentation}. Disponible sur : \url{https://pymupdf.readthedocs.io/} (consulté le 16 novembre 2026).
+  \webitem{TESSERACT} \textit{Tesseract OCR documentation}. Disponible sur : \url{https://tesseract-ocr.github.io/} (consulté le 16 novembre 2026).
+  \webitem{GRADIO} Gradio. \textit{Gradio documentation}. Disponible sur : \url{https://www.gradio.app/docs} (consulté le 18 novembre 2026).
+  \webitem{WEB-SPEECH} Mozilla. \textit{Web Speech API}, MDN Web Docs. Disponible sur : \url{https://developer.mozilla.org/fr/docs/Web/API/Web_Speech_API} (consulté le 20 novembre 2026).
+  \webitem{HASHLIB} Python Software Foundation. \textit{hashlib : fonctions de hachage et PBKDF2}, documentation de Python~3. Disponible sur : \url{https://docs.python.org/3/library/hashlib.html} (consulté le 20 novembre 2026).
+  \webitem{COLAB} Google. \textit{Google Colaboratory}. Disponible sur : \url{https://colab.research.google.com/} (consulté le 20 novembre 2026).
+  \webitem{HF-SPACES} Hugging Face. \textit{Docker Spaces}, documentation du Hub. Disponible sur : \url{https://huggingface.co/docs/hub/spaces-sdks-docker} (consulté le 20 novembre 2026).
+\end{itemize}
 
 % =========================================================================
 % ANNEXES
@@ -1696,7 +1755,7 @@ Documentations et ressources en ligne utilisées pour la réalisation d'\AKORI{}
 \chapter{Architecture technique et conception détaillée}
 \label{annexe:architecture}
 
-Cette annexe détaille l'organisation logicielle, le stockage des données, le traitement d'une question et les consignes envoyées au modèle dans \AKORI{}. Elle complète le chapitre~4 au niveau de l'implémentation.
+Cette annexe détaille l'organisation logicielle, le stockage des données, le traitement d'une question et les consignes envoyées au modèle dans \AKORI{}. Elle complète le chapitre~\ref{chap:conception} au niveau de l'implémentation.
 
 \section{Principe directeur et séparation des rôles}
 
@@ -1732,7 +1791,14 @@ La conception d'\AKORI{} repose sur une séparation stricte des responsabilités
 
 \section{Traitement d'une question de bout en bout}
 
-Le traitement d'une question suit une séquence déterministe afin de garantir l'ancrage documentaire et la traçabilité des sources.
+Le traitement d'une question suit une séquence déterministe afin de garantir l'ancrage documentaire et la traçabilité des sources (figure~\ref{fig:sequence}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,trim=0.1cm 0.2cm 0.1cm 0.2cm,clip]{sequence_question.png}
+  \caption{Diagramme de séquence d'une question}
+  \label{fig:sequence}
+\end{figure}
 
 \begin{enumerate}[leftmargin=1.5em]
     \item \textbf{Réception :} l'interface transmet la question, le cours actif et la portée choisie (cours actif, module ou espace complet).
@@ -1824,7 +1890,7 @@ Une sortie mal formée est rejetée : pour les flashcards, une nouvelle généra
 \chapter{Protocole expérimental et résultats détaillés}
 \label{annexe:tests}
 
-Cette annexe décrit l'environnement utilisé pour évaluer \AKORI{}, la construction du jeu de test et les métriques relevées, donne le résultat de chaque question et précise la procédure permettant de reproduire l'ensemble des mesures présentées au chapitre~\ref{chap:resultats}.
+Cette annexe complète le protocole d'évaluation présenté à la section~\ref{sec:protocole} : elle décrit l'environnement utilisé, donne le résultat de chaque question et précise la procédure permettant de reproduire l'ensemble des mesures présentées au chapitre~\ref{chap:resultats}.
 
 \section{Environnement matériel et corpus de test}
 
@@ -1834,51 +1900,6 @@ Cette annexe décrit l'environnement utilisé pour évaluer \AKORI{}, la constru
   \item \textbf{Configuration d'\AKORI{}} : paramètres par défaut (modèle d'embedding BGE-M3, fragments de 800 caractères avec un chevauchement de 80 caractères, $k = 4$ passages, seuil de pertinence de 0,30, OCR Tesseract).
   \item \textbf{Corpus de test} : une version de travail du présent rapport au format PDF (\IdxPages{} pages, soit \IdxFragments{} fragments indexés). Pour évaluer la chaîne OCR, les \OcrPages{} premières pages ont également été converties en images dépourvues de couche textuelle.
 \end{itemize}
-
-\section{Typologie des questions et critères d'évaluation}
-
-Afin de mesurer à la fois la précision de la recherche sémantique et la capacité du système à éviter les hallucinations, le jeu d'évaluation (\RechN{} questions) est structuré en quatre catégories :
-
-\begin{itemize}
-  \item \textbf{Questions directes issues du cours} (\SeuilCoursN{} questions) : requêtes portant explicitement sur des notions présentes dans le document. Chaque question est associée à un ou plusieurs marqueurs de réponse attendus (par exemple « 800 » ou « PBKDF2 »). Un passage est jugé pertinent s'il contient au moins l'un de ces éléments.
-  \item \textbf{Questions reformulées} (\SeuilRefoN{} questions) : mêmes notions que la catégorie précédente, formulées avec un vocabulaire différent afin de tester la compréhension sémantique au-delà de la correspondance lexicale.
-  \item \textbf{Questions proches du sujet sans réponse dans le cours} (\SeuilAbsN{} questions) : questions liées au domaine d'\AKORI{} dont la réponse est absente du document (absence vérifiée dans le texte intégral du PDF).
-  \item \textbf{Questions hors sujet} (\SeuilHorsN{} questions) : requêtes portant sur des domaines étrangers au cours (culture générale, sciences, cuisine, sport, etc.).
-\end{itemize}
-
-\paragraph{Métriques relevées.} Pour chaque requête, le protocole enregistre :
-\begin{enumerate}
-  \item la similarité cosinus du meilleur passage (« Sim. max ») ;
-  \item la présence d'un passage pertinent parmi les $k = 4$ fragments retenus (« Passage ») ;
-  \item la décision du seuil de pertinence (« Seuil ») ;
-  \item la réponse finale lorsque l'API Gemini est accessible (« Réponse ») : « juste » si l'élément attendu est restitué, « refus » lorsque \AKORI{} signale que l'information ne figure pas dans le document.
-\end{enumerate}
-
-\section{Plages de similarité par catégorie}
-
-{\renewcommand{\arraystretch}{1.3}
-\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
-\begin{table}[H]
-\centering
-\caption{Plages de similarité cosinus du meilleur passage, par catégorie de questions}
-\label{tab:plages-similarite}
-\begin{tabularx}{\textwidth}{l c c c X}
-\toprule
-\rowcolor{AkoriBlue}
-\textbf{\color{white}Catégorie} & \textbf{\color{white}Effectif} & \textbf{\color{white}Plage} & \textbf{\color{white}Médiane} & \textbf{\color{white}Observation principale} \\
-\midrule
-Questions directes & \SeuilCoursN & \SeuilCoursMin{} -- \SeuilCoursMax & \SeuilCoursMed & Toutes acceptées par le seuil \\
-\addlinespace
-Questions reformulées & \SeuilRefoN & \SeuilRefoMin{} -- \SeuilRefoMax & \SeuilRefoMed & Toutes acceptées, scores un peu plus faibles \\
-\addlinespace
-Réponse absente & \SeuilAbsN & \SeuilAbsMin{} -- \SeuilAbsMax & \SeuilAbsMed & Même zone que les questions du cours \\
-\addlinespace
-Hors sujet & \SeuilHorsN & \SeuilHorsMin{} -- \SeuilHorsMax & \SeuilHorsMed & \SeuilHorsRefus{} sur \SeuilHorsN{} sous le seuil de 0,30 \\
-\bottomrule
-\end{tabularx}
-\end{table}}
-
-L'effet de seuils plus élevés sur ces mêmes questions est donné au tableau~\ref{tab:balayage}.
 
 \clearpage
 \section{Résultats question par question}
@@ -1900,7 +1921,7 @@ L'ensemble des valeurs chiffrées et des tableaux présentés au chapitre~\ref{c
   \texttt{python rapport/benchmark\_akori.py -{}-tex}
 \end{itemize}
 
-À l'issue de son exécution, le banc de test exporte l'intégralité des mesures et des réponses générées dans le fichier \texttt{rapport/resultats\_benchmark.json}, puis produit les trois fichiers directement inclus dans ce document : \texttt{resultats\_benchmark.tex}, \texttt{resultats\_questions.tex} et \texttt{resultats\_balayage.tex}. Les captures d'écran de l'interface, les journaux d'exécution et les jeux de test sont archivés dans le dépôt du projet \webref{depot}.
+À l'issue de son exécution, le banc de test exporte l'intégralité des mesures et des réponses générées dans le fichier \texttt{rapport/resultats\_benchmark.json}, puis produit les trois fichiers directement inclus dans ce document : \texttt{resultats\_benchmark.tex}, \texttt{resultats\_questions.tex} et \texttt{resultats\_balayage.tex}. Les captures d'écran de l'interface, les journaux d'exécution et les jeux de test sont archivés dans le dépôt du projet \webref{DEPOT}.
 
 % =========================================================================
 % RÉSUMÉ / ABSTRACT (dernière page)
