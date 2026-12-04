@@ -1493,7 +1493,7 @@ Hors sujet & \SeuilHorsN & Refus final (seuil ou consigne) & \siGemini{\GemHorsR
 \begin{table}[H]
 \centering
 \caption{Effet du seuil de similarité sur les questions du banc de test}\label{tab:balayage}
-\input{resultats_balayage.tex}
+\IfFileExists{resultats_balayage.tex}{\input{resultats_balayage.tex}}{\fbox{\parbox{0.9\linewidth}{\centering\textit{Fichier \texttt{\detokenize{resultats_balayage.tex}} absent : le placer dans le même dossier que ce fichier.}}}}
 \end{table}
 
 \textbf{Génération des outils de révision.} Les flashcards, le quiz et la mindmap sont produits à partir d'un échantillon de passages du cours et d'une consigne interdisant les notions extérieures ; leur format JSON est vérifié avant affichage. Ces productions n'ont pas fait l'objet d'une évaluation chiffrée.
@@ -1905,7 +1905,7 @@ Cette annexe complète le protocole d'évaluation présenté à la section~\ref{
 \section{Résultats question par question}
 
 {\small
-\input{resultats_questions.tex}
+\IfFileExists{resultats_questions.tex}{\input{resultats_questions.tex}}{\fbox{\parbox{0.9\linewidth}{\centering\textit{Fichier \texttt{\detokenize{resultats_questions.tex}} absent : le placer dans le même dossier que ce fichier.}}}}
 }
 
 \section{Reproductibilité des mesures}
