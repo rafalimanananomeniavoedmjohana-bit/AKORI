@@ -708,6 +708,12 @@ Cette problématique est d'autant plus importante dans un contexte académique q
 
 \textbf{La réponse d'\AKORI{}.} L'architecture développée remédie à cette opacité par la traçabilité. En cloisonnant la base de connaissances aux documents importés par l'utilisateur et en affichant sous chaque réponse les passages mobilisés avec leur page et leur section, \AKORI{} permet à l'étudiant de confronter immédiatement la réponse de l'IA à ses propres notes de cours.
 
+\subsection*{Le choix d'une architecture RAG}
+
+Face à cette tension entre la puissance des modèles génératifs et la nécessité d'une information contextualisée, le choix d'une architecture RAG a été fait dès la conception d'\AKORI{}. Le principe consiste à séparer deux étapes : la recherche des informations pertinentes dans une source documentaire, puis la génération d'une réponse à partir des informations récupérées. Dans \AKORI{}, les documents fournis par l'étudiant constituent la base documentaire : leur contenu est découpé en fragments, représenté sous forme vectorielle puis indexé. FAISS intervient dans l'étape de recherche \cite{johnson2021faiss} : il compare la représentation vectorielle de la question à celles des passages indexés et retrouve les plus proches ; il ne génère pas la réponse finale.
+
+À cet ancrage documentaire s'ajoutent un seuil de pertinence, qui empêche la génération lorsque le meilleur passage est trop éloigné de la question, et des consignes strictes : le modèle doit s'appuyer sur le texte récupéré, citer les passages utilisés et signaler l'absence d'information plutôt que d'inventer. Cette approche ne garantit pas un niveau d'erreur nul : le modèle peut encore mal interpréter une information ou s'appuyer sur un contexte insuffisant. Le rôle du RAG est de réduire le risque de réponses non fondées et d'améliorer la contextualisation, non de supprimer totalement les hallucinations.
+
 \textbf{La problématique générale du projet peut ainsi être formulée de la manière suivante :}
 
 \begin{quote}
@@ -864,33 +870,75 @@ La conduite du projet s'est appuyée sur une démarche itérative, combinant ana
   \label{fig:gantt}
 \end{figure}
 
-\section{Choix techniques}
+\section{Choix techniques}\label{sec:choix}
 
 \subsection{Python et écosystème applicatif}
 
-Python s'est imposé comme le langage de référence pour l'intelligence artificielle, le traitement automatique du langage et l'analyse de données, grâce à la richesse de son écosystème et à la disponibilité de bibliothèques optimisées. Dans \AKORI{}, l'adoption d'un environnement unifié en Python assure une continuité de bout en bout, de l'extraction des documents jusqu'à l'interface utilisateur (PyMuPDF et OCR pour l'ingestion, FAISS via LangChain pour la recherche vectorielle, NumPy et JSON pour les données et métadonnées, Gradio \cite{abid2019gradio} pour l'interface web). Cette homogénéité limite les conversions entre environnements distincts, facilite les mesures de performance et simplifie l'intégration de nouvelles briques comme l'OCR.
+Python s'est imposé comme le langage de référence pour l'intelligence artificielle, le traitement automatique du langage et l'analyse de données, porté par une communauté active et des bibliothèques optimisées. Dans \AKORI{}, son utilisation assure une continuité sur l'ensemble de la chaîne, de l'ingestion à la restitution :
+\begin{itemize}[nosep]
+  \item \textbf{ingestion} : PyMuPDF \webref{PYMUPDF} pour l'extraction du texte, avec OCR des pages scannées ;
+  \item \textbf{recherche} : FAISS (cœur C++ et liaisons Python) pour la recherche vectorielle dense, via LangChain \webref{LANGCHAIN} ;
+  \item \textbf{données} : NumPy et structures natives pour les embeddings, les métadonnées et les fichiers JSON ;
+  \item \textbf{interface} : Gradio \cite{abid2019gradio} pour une interface web réactive.
+\end{itemize}
+Ce choix d'une architecture mono-langage supprime les conversions entre technologies hétérogènes : les données transitent directement en mémoire. Un code unifié facilite aussi le débogage, la mesure des performances et l'ajout de nouvelles fonctionnalités, comme l'a montré l'intégration de la brique OCR.
 
-\subsection{Ancrage documentaire et traçabilité}
+\subsection{Ancrage documentaire : réponse aux limites des IA généralistes}
 
-Face aux limites des modèles généralistes dans un cadre académique précis, notamment le risque de réponses approximatives lorsque l'information manque ou sort du cours, le choix s'est porté sur une approche d'ancrage documentaire inspirée du paradigme RAG \cite{lewis2020rag}. Plutôt que de laisser le modèle s'appuyer uniquement sur sa mémoire interne, les réponses et les outils de révision sont fondés sur des extraits issus des supports de l'étudiant, accompagnés de l'affichage des passages mobilisés afin de permettre une vérification rapide.
+\textbf{Mémoire paramétrique et genèse des hallucinations.} Les modèles de langage généralistes s'appuient sur une mémoire paramétrique acquise lors de leur entraînement sur des corpus web. S'ils excellent pour manipuler la langue courante ou des notions générales, ils montrent des lacunes dans un contexte académique spécialisé : face à une question pointue, le modèle tend à combler ses lacunes par des approximations statistiques et génère des réponses fluides mais parfois fausses ou déconnectées du cours. Dans \AKORI{}, le modèle génératif ne puise donc pas ses réponses dans sa mémoire d'entraînement : il produit une synthèse contrainte par les extraits de cours préalablement identifiés \cite{lewis2020rag}.
+
+\textbf{Rejet du mode « boîte noire ».} Le modèle ne doit pas extrapoler à partir de sa culture interne pour répondre aux questions sur les cours, et chaque réponse doit trouver sa source dans les documents de l'étudiant : les passages utilisés sont affichés sous la réponse avec leur page.
+
+\textbf{Contrainte de génération et paramètre $k$.} Des instructions système interdisent au modèle de s'écarter des passages transmis et l'obligent à les citer. En limitant le contexte aux quatre fragments les plus pertinents ($k = 4$), on concentre l'attention du modèle sur l'essentiel et on limite la taille de la requête ; un contexte trop long dégrade d'ailleurs l'exploitation des informations placées en son milieu \cite{liu2024lost}.
+
+\textbf{Du créateur au synthétiseur.} Le modèle ne produit plus de savoirs de sa propre initiative : il met en forme les extraits du cours. Cette répartition fait de l'outil un assistant aligné sur les supports de l'utilisateur, à condition que l'étudiant puisse vérifier les sources, ce que permet l'affichage des passages avec leur page.
 
 \subsection{Architecture hybride : application et service distant}
 
-\AKORI{} repose sur une répartition des traitements entre l'environnement d'exécution de l'application (Google Colab ou serveur) et un service distant pour la génération :
+\textbf{Traitements effectués par l'application.} L'extraction du texte, l'OCR par Tesseract (lorsqu'il est installé), le découpage, la vectorisation par BGE-M3, l'indexation et la recherche FAISS s'exécutent dans l'environnement où tourne \AKORI{} (session Google Colab ou serveur). Les documents n'ont pas besoin d'être envoyés à un service tiers pour être indexés, et la recherche d'une question, encodage par BGE-M3 compris, prend environ \RechMed~ms sur un processeur sans GPU (chapitre~\ref{chap:resultats}).
+
+\textbf{Traitements délégués à l'API Gemini.} La formulation des réponses et la génération des contenus de révision sont confiées à Gemini. Pour une question, seuls la question et les $k$ passages retenus sont transmis. Pour le résumé, les flashcards, le quiz et la mindmap, un échantillon plus large du document (douze passages répartis sur l'ensemble du cours) est envoyé. Lorsque Tesseract n'est pas disponible, les pages scannées sont transmises sous forme d'image à Gemini pour en lire le texte.
+
+\textbf{Avantages et réserves.} Cette séparation limite les données envoyées et la consommation de jetons, évite d'exiger un GPU pour la génération et permet de faire évoluer chaque composant indépendamment (changer de modèle génératif sans toucher à l'indexation, par exemple). L'application elle-même s'exécute toutefois sur une infrastructure distante (Colab ou hébergeur) et les données sont stockées sur Google Drive ou sur le disque du serveur : la confidentialité repose donc aussi sur ces services. Le tableau~\ref{tab:repartition} résume cette répartition.
+
+{\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.15\textwidth}|>{\raggedright\arraybackslash}p{0.14\textwidth}|>{\raggedright\arraybackslash}p{0.27\textwidth}|>{\raggedright\arraybackslash}p{0.34\textwidth}}
+\caption{Répartition des traitements dans la chaîne \AKORI{}}\label{tab:repartition}\\
+\hline
+\rowcolor{AkoriBlue}
+\textbf{\color{white}Phase} & \textbf{\color{white}Exécution} & \textbf{\color{white}Composant} & \textbf{\color{white}Rôle} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{AkoriBlue}
+\textbf{\color{white}Phase} & \textbf{\color{white}Exécution} & \textbf{\color{white}Composant} & \textbf{\color{white}Rôle} \\ \hline
+\endhead
+Ingestion & Application & PyMuPDF (+ OCR) & Extraction du texte page par page \\ \hline
+Découpage & Application & \texttt{RecursiveCharacter\-TextSplitter} & Segments de 800 caractères, chevauchement de 80 \\ \hline
+Indexation & Application & BGE-M3 + FAISS & Vectorisation et stockage des segments \\ \hline
+Recherche & Application & FAISS & Sélection des $k = 4$ passages les plus proches, seuil de pertinence \\ \hline
+Génération & Distant & API Gemini & Rédaction ancrée sur les passages fournis \\ \hline
+Restitution & Application & Gradio & Affichage des réponses et des sources, activités de révision \\ \hline
+\end{longtable}}
+
+\subsection{FAISS : performance, sobriété et persistance}
+
 \begin{itemize}[nosep]
-  \item \textbf{Traitements locaux à l'application :} extraction du texte, OCR (lorsque Tesseract est disponible), découpage, encodage vectoriel par BGE-M3 et recherche par similarité via FAISS s'exécutent dans l'environnement applicatif, sans envoyer l'ensemble des documents à un service tiers pour l'indexation.
-  \item \textbf{Traitements délégués à l'API Gemini :} la formulation des réponses et la génération des supports de révision sont confiées à l'API Gemini, en ne transmettant que les éléments nécessaires (question et passages retenus, ou échantillon de passages pour les activités de révision, voire images de pages scannées en l'absence d'OCR local).
+  \item \textbf{Code natif.} Développé en C++ par Meta AI avec des liaisons Python, FAISS \cite{douze2024faiss} \webref{FAISS} compare des milliers de vecteurs en quelques millisecondes.
+  \item \textbf{Métriques.} Avec des vecteurs normalisés, la distance euclidienne et la similarité cosinus donnent le même classement ; \AKORI{} convertit la distance en similarité pour appliquer son seuil.
+  \item \textbf{Sobriété.} Contrairement aux bases vectorielles managées (Pinecone, Qdrant Cloud), FAISS s'exécute dans la mémoire du processus applicatif, sans service externe ni coût récurrent.
+  \item \textbf{Persistance.} L'index est enregistré sous forme de fichiers (\texttt{index.faiss} et \texttt{index.pkl}) dans le dossier de chaque document, ce qui évite de recalculer les embeddings à chaque redémarrage.
 \end{itemize}
-
-Cette organisation permet de limiter le volume de données transmises, d'éviter la nécessité d'un GPU local puissant pour l'inférence générative et de faire évoluer séparément les briques de recherche et de génération. Elle implique toutefois que la confidentialité et la persistance des données dépendent également des conditions de l'environnement d'exécution et du stockage retenu (Google Drive ou disque serveur).
-
-\subsection{FAISS : rapidité, sobriété et persistance}
-
-FAISS \cite{douze2024faiss} a été retenu pour l'indexation et la recherche de proximité vectorielle en raison de son exécution native rapide, de sa légèreté en mémoire sans infrastructure externe payante, et de la possibilité de sauvegarder les index sur disque afin d'éviter de recalculer les vecteurs à chaque session. Sur des vecteurs normalisés, la distance euclidienne et la similarité cosinus conduisent au même classement, ce qui permet d'appliquer un seuil de pertinence avant la génération.
 
 \subsection{Choix du modèle génératif et optimisation des appels}
 
-À la suite d'essais avec un modèle ouvert exécuté localement (Qwen 2.5 7B \cite{qwen2024report}), l'utilisation de l'API Google Gemini \cite{gemini2023} a été privilégiée pour réduire la latence globale, améliorer la fiabilité des formats de sortie structurés et éviter la saturation mémoire observée en inférence locale. Des mécanismes complémentaires viennent renforcer l'efficacité et la robustesse des échanges : limitation du contexte transmis aux passages les plus pertinents, mise en cache des requêtes répétées sur un même document, gestion des erreurs d'API (modèles indisponibles, quotas, surcharges, clés invalides) avec repli contrôlé, et cloisonnement des données par document et par utilisateur.
+Après des essais avec un modèle ouvert exécuté localement (Qwen 2.5 7B \cite{qwen2024report}), le choix s'est porté sur l'API Google Gemini \cite{gemini2023}, pour trois raisons :
+\begin{itemize}[nosep]
+  \item \textbf{latence} : un seul appel au lieu de trois, ce qui supprime les 7 à 12 secondes d'étapes intermédiaires du prototype (reformulation et filtrage), qui atteignait 10 à 20 secondes par question en inférence locale sur GPU partagé ;
+  \item \textbf{respect des consignes} : meilleure adhérence aux formats de sortie structurés (JSON) imposés par l'application ;
+  \item \textbf{stabilité} : plus de risque de saturation de la mémoire du GPU.
+\end{itemize}
+Les appels sont en outre optimisés : seuls les $k = 4$ fragments les plus pertinents sont injectés dans le prompt d'une question ; une question déjà posée sur le même cours est servie depuis le cache ; une chaîne de modèles de secours, des nouvelles tentatives espacées, la rotation de clés et une réponse de secours fondée sur les passages retrouvés assurent la continuité ; l'historique et le contexte sont propres à chaque document et à chaque utilisateur. Le tableau~\ref{tab:justification}, à la fin du chapitre~\ref{chap:cadre-technique}, récapitule l'ensemble des choix à la lumière de l'étude comparative.
+
 
 \section{Difficultés rencontrées et évolution personnelle}
 
@@ -1163,6 +1211,29 @@ Les valeurs de ce tableau sont indicatives : elles dépendent du matériel, de l
 
 \textbf{Synthèse des choix.} Gemini a été retenu comme moteur génératif, avec une chaîne de modèles de secours (\texttt{gemini-3.1-flash-lite}, puis les versions 2.5 et 2.0) utilisée automatiquement en cas d'indisponibilité. FAISS assure la recherche des passages, BGE-M3 la vectorisation des textes et des questions, et Gemini la rédaction. L'association de ces technologies constitue le mécanisme RAG d'\AKORI{} : une recherche fondée sur le contenu des supports, combinée aux capacités de rédaction d'un modèle de langage, sans exigence de GPU pour la génération.
 
+Le tableau~\ref{tab:justification} récapitule, composant par composant, la solution retenue dans \AKORI{} et l'alternative écartée.
+
+{\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.15\textwidth}|>{\raggedright\arraybackslash}p{0.21\textwidth}|>{\raggedright\arraybackslash}p{0.20\textwidth}|>{\raggedright\arraybackslash}p{0.34\textwidth}}
+\caption{Justification globale des choix techniques}\label{tab:justification}\\
+\hline
+\rowcolor{AkoriBlue}
+\textbf{\color{white}Composant} & \textbf{\color{white}Solution retenue} & \textbf{\color{white}Alternative écartée} & \textbf{\color{white}Motif principal} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{AkoriBlue}
+\textbf{\color{white}Composant} & \textbf{\color{white}Solution retenue} & \textbf{\color{white}Alternative écartée} & \textbf{\color{white}Motif principal} \\ \hline
+\endhead
+Langage & Python & C++ / JavaScript & Écosystème NLP et IA, interopérabilité \\ \hline
+Lecture PDF & PyMuPDF & PDFMiner / pypdf & Vitesse d'extraction page par page \\ \hline
+OCR & Tesseract, sinon Gemini Vision & EasyOCR / PaddleOCR & Gratuit et local ; repli sans installation \\ \hline
+Embedding & BGE-M3 & MiniLM / OpenAI Embeddings & Multilingue (français), gratuit, exécutable sans service tiers \\ \hline
+Index vectoriel & FAISS & Pinecone / ChromaDB & En mémoire, rapide, sans dépendance cloud ni coût \\ \hline
+Génération & API Gemini (\texttt{gemini-3.5-}\allowbreak\texttt{flash-lite}) & LLM local (Qwen 2.5) & Latence faible, pas de contrainte de VRAM \\ \hline
+Interface & Gradio & Streamlit / Flask + React & Python uniquement, fonctionne sur Colab et en Docker \\ \hline
+Stockage & Fichiers JSON + index par document & Base de données serveur & Simplicité ; Google Drive sur Colab, disque persistant sur serveur \\ \hline
+\end{longtable}}
+
 % =========================================================================
 % CHAPITRE 3
 % =========================================================================
@@ -1351,7 +1422,7 @@ Le code source, la documentation d'installation et le banc de test sont rassembl
 
 \begin{itemize}
   \item \textbf{Google Colab} \webref{COLAB} (mode utilisé pour l'expérimentation et la démonstration) : exécution du notebook dans l'environnement Colab, génération d'un lien d'accès temporaire vers l'interface et sauvegarde des données sur le Google Drive de l'utilisateur ;
-  \item \textbf{Serveur ou conteneur Docker} (architecture prévue pour l'hébergement continu) : un fichier \texttt{Dockerfile} permet de déployer l'application, par exemple sur un serveur ou sur Hugging Face Spaces \webref{HF-SPACES}, avec une adresse dédiée, un stockage persistant (\texttt{/data}) et le chargement de la clé d'API ainsi que du mot de passe administrateur via des variables d'environnement.
+  \item \textbf{Serveur ou conteneur Docker} (architecture prévue pour l'hébergement continu) : un fichier \texttt{Dockerfile} \webref{DOCKER} permet de déployer l'application, par exemple sur un serveur ou sur Hugging Face Spaces \webref{HF-SPACES}, avec une adresse dédiée, un stockage persistant (\texttt{/data}) et le chargement de la clé d'API ainsi que du mot de passe administrateur via des variables d'environnement.
 \end{itemize}
 
 L'interface s'adapte à la taille de l'écran : sur téléphone, le menu devient un tiroir ouvert par un bouton, les pages occupent toute la largeur et les commandes sont dimensionnées pour le toucher. L'application peut être ajoutée à l'écran d'accueil du téléphone, ce qui permet aux étudiants qui ne disposent pas d'ordinateur de l'utiliser.
@@ -1363,7 +1434,7 @@ L'interface s'adapte à la taille de l'écran : sur téléphone, le menu devient
 
 \section{Protocole d'évaluation}\label{sec:protocole}
 
-Les mesures de la version finale ont été produites par le banc de test \texttt{rapport/benchmark\_akori.py}, qui appelle les fonctions réelles d'\AKORI{} (extraction, découpage 800/80, BGE-M3, FAISS, $k=4$, seuil 0,30, pipeline de réponse) plutôt qu'une réimplémentation. Le cours de test est une version de travail de ce rapport au format PDF (\IdxPages{} pages, \IdxFragments{} fragments indexés). Les mesures ont été faites le \BenchDate{} dans un conteneur Linux à \BenchCPU{} processeurs virtuels, \BenchMateriel{} ; l'environnement complet et la procédure de reproduction figurent en annexe~\ref{annexe:tests}.
+Les mesures de la version finale ont été produites par le banc de test \texttt{rapport/}\allowbreak\texttt{benchmark\_akori.py}, qui appelle les fonctions réelles d'\AKORI{} (extraction, découpage 800/80, BGE-M3, FAISS, $k=4$, seuil 0,30, pipeline de réponse) plutôt qu'une réimplémentation. Le cours de test est une version de travail de ce rapport au format PDF (\IdxPages{} pages, \IdxFragments{} fragments indexés). Les mesures ont été faites le \BenchDate{} dans un conteneur Linux à \BenchCPU{} processeurs virtuels, \BenchMateriel{} ; l'environnement complet et la procédure de reproduction figurent en annexe~\ref{annexe:tests}.
 
 \textbf{Jeu de questions.} Afin de mesurer à la fois la précision de la recherche sémantique et la capacité du système à éviter les réponses non fondées, le jeu d'évaluation (\RechN{} questions) est structuré en quatre séries :
 \begin{itemize}
@@ -1457,13 +1528,13 @@ Hors sujet & \SeuilHorsN & \SeuilHorsMin{} -- \SeuilHorsMax & \SeuilHorsMed & \S
 \end{tabularx}
 \end{table}}
 
-\textbf{Scénario A : question présente dans le cours} (« Quelle est la taille des fragments lors du découpage du texte ? »). Le meilleur passage atteint une similarité de 0,70 et contient la réponse ; sous chaque réponse, l'étudiant peut consulter les extraits mobilisés (page et section). Sur les \SeuilCoursN{} questions de cette série, le passage attendu figure parmi les quatre premiers dans \SeuilCoursRappel{} cas (\SeuilCoursRappelPct~\%).
+\textbf{Scénario A : question présente dans le cours} (« Quelle est la taille des fragments lors du découpage du texte ? »). Le meilleur passage atteint une similarité de 0,73 et contient la réponse ; sous chaque réponse, l'étudiant peut consulter les extraits mobilisés (page et section). Sur les \SeuilCoursN{} questions de cette série, le passage attendu figure parmi les quatre premiers dans \SeuilCoursRappel{} cas (\SeuilCoursRappelPct~\%).
 
-\textbf{Scénario B : question reformulée} (« Avec quel modèle les textes sont-ils transformés en listes de nombres ? »). BGE-M3 rapproche la requête du passage dédié aux embeddings sans partage exact de mots-clés. Les similarités sont légèrement plus modérées (médiane \SeuilRefoMed{} contre \SeuilCoursMed{} pour les questions directes) et le passage attendu figure parmi les quatre premiers dans \SeuilRefoRappel{} cas sur \SeuilRefoN{} (\SeuilRefoRappelPct~\%).
+\textbf{Scénario B : question reformulée} (« Avec quel modèle les textes sont-ils transformés en listes de nombres ? »). BGE-M3 rapproche la requête du passage dédié aux embeddings sans partage exact de mots-clés. Les similarités restent du même ordre que pour les questions directes (médiane \SeuilRefoMed{} contre \SeuilCoursMed{}) et le passage attendu figure parmi les quatre premiers dans \SeuilRefoRappel{} cas sur \SeuilRefoN{} (\SeuilRefoRappelPct~\%).
 
-\textbf{Scénario C : question hors sujet} (« Qui a peint le tableau de la Joconde ? »). La similarité maximale (0,28) reste sous le seuil de 0,30 : l'appel au LLM est évité et \AKORI{} signale que l'information ne figure pas dans le cours. Seules \SeuilHorsRefus{} questions hors sujet sur \SeuilHorsN{} sont toutefois arrêtées à ce stade : les questions de culture scientifique ou technique (par exemple « Comment fonctionne la blockchain du Bitcoin ? », similarité 0,46) partagent assez de vocabulaire avec un cours d'informatique pour franchir le seuil. Elles sont alors encadrées par la consigne système imposant de se limiter strictement aux extraits fournis.
+\textbf{Scénario C : question hors sujet} (« Quelle est la capitale de l'Australie ? »). La similarité maximale (0,298) reste sous le seuil de 0,30 : l'appel au LLM est évité et \AKORI{} signale que l'information ne figure pas dans le cours. Seule \SeuilHorsRefus{} question hors sujet sur \SeuilHorsN{} est toutefois arrêtée à ce stade (médiane \SeuilHorsMed{}). Deux effets l'expliquent. D'une part, les questions de culture scientifique ou technique partagent du vocabulaire avec un cours d'informatique. D'autre part, le cours de test étant ce rapport lui-même, certaines questions du banc y sont citées en exemple : « Qui a peint le tableau de la Joconde ? » (0,52) et « Comment fonctionne la blockchain du Bitcoin ? » (0,63) retrouvent alors le passage qui les mentionne. Ces questions sont ensuite encadrées par la consigne système imposant de se limiter strictement aux extraits fournis.
 
-\textbf{Scénario D : question proche du sujet dont la réponse est absente} (« Quelle est la taille maximale d'un PDF importé ? »). Bien que le cours traite des documents importés, cette limite n'y est pas précisée. Les scores de similarité (de \SeuilAbsMin{} à \SeuilAbsMax{} sur cette série) se situent dans la zone des questions légitimes : un seuil de similarité ne suffit donc pas à les écarter, et c'est la contrainte de fidélité au contexte dans le prompt qui doit éviter l'invention d'une valeur absente.
+\textbf{Scénario D : question proche du sujet dont la réponse est absente} (« Combien de temps reste valide le jeton de connexion mémorisée ? »). Le cours décrit la connexion mémorisée par jeton, mais n'indique pas sa durée de validité. Les scores de similarité (de \SeuilAbsMin{} à \SeuilAbsMax{} sur cette série) se situent dans la zone des questions légitimes : un seuil de similarité ne suffit donc pas à les écarter, et c'est la contrainte de fidélité au contexte dans le prompt qui doit éviter l'invention d'une valeur absente.
 
 {\renewcommand{\arraystretch}{1.25}
 \begin{longtable}{>{\raggedright\arraybackslash}p{0.25\textwidth}|>{\centering\arraybackslash}p{0.06\textwidth}|>{\raggedright\arraybackslash}p{0.34\textwidth}|>{\raggedright\arraybackslash}p{0.22\textwidth}}
@@ -1489,9 +1560,9 @@ Réponse absente du cours & \SeuilAbsN & Refus final (seuil ou consigne) & \siGe
 Hors sujet & \SeuilHorsN & Refus final (seuil ou consigne) & \siGemini{\GemHorsRefus/\SeuilHorsN{} (\GemHorsRefusPct~\%)}{\nonmesure} \\ \hline
 \end{longtable}}
 
-\textbf{Lecture des résultats.} La recherche dense assure un bon rappel : aucune question du cours n'est refusée à tort, et le passage attendu est transmis au modèle pour \SeuilCoursRappelPct~\% des questions directes et \SeuilRefoRappelPct~\% des questions reformulées. Les échecs relevés tiennent en partie à la règle d'évaluation automatique : pour « Quel modèle génératif principal est utilisé par \AKORI{} ? », les quatre extraits sélectionnés ne mentionnent pas explicitement le nom attendu alors qu'il apparaît sur plusieurs pages du support. Quand un thème revient dans tout le document, de nombreux passages obtiennent des scores proches et le plus précis n'est pas toujours classé parmi les quatre premiers. La recherche hybride et le réordonnancement évoqués au chapitre~\ref{chap:perspectives} répondent à cette limite. Les cellules de la phase~2 se remplissent comme celles du tableau~\ref{tab:latences}.
+\textbf{Lecture des résultats.} La recherche dense assure un bon rappel : aucune question du cours n'est refusée à tort, et le passage attendu est transmis au modèle pour \SeuilCoursRappelPct~\% des questions directes et \SeuilRefoRappelPct~\% des questions reformulées. Les échecs relevés tiennent en partie à la règle d'évaluation automatique : pour « Quel modèle génératif principal est utilisé par \AKORI{} ? » ou « Quelle est la dimension des vecteurs produits par BGE-M3 ? », les quatre extraits sélectionnés traitent bien du sujet mais ne contiennent pas la valeur exacte attendue, alors qu'elle apparaît sur plusieurs pages du support. Quand un thème revient dans tout le document, de nombreux passages obtiennent des scores proches et le plus précis n'est pas toujours classé parmi les quatre premiers. La recherche hybride et le réordonnancement évoqués au chapitre~\ref{chap:perspectives} répondent à cette limite. Les cellules de la phase~2 se remplissent comme celles du tableau~\ref{tab:latences}.
 
-\textbf{Calibration du seuil.} Le tableau~\ref{tab:balayage} montre l'effet de seuils plus élevés sur les mêmes questions. Sur ce cours, les similarités des questions du cours (\SeuilRefoMin{} au minimum) et des questions hors sujet (\SeuilHorsMax{} au maximum) ne se chevauchent pas : un seuil voisin de 0,45 arrêterait presque toutes les questions hors sujet sans refuser de question du cours. La valeur de 0,30 est maintenue par prudence afin de préserver le rappel sur des cours variés (longueur, style, langue), un seuil trop élevé risquant d'écarter des questions valides ; un réglage adaptatif par cours relève des perspectives. Dans tous les cas, les questions proches du sujet sans réponse dans le cours (aucune n'est arrêtée, quel que soit le seuil jusqu'à 0,50) nécessitent une garde au niveau du prompt plutôt qu'un seuil unique.
+\textbf{Calibration du seuil.} Le tableau~\ref{tab:balayage} montre l'effet de seuils plus élevés sur les mêmes questions. Sur ce cours, la plupart des questions hors sujet ont une similarité inférieure à la plus faible des questions du cours (\SeuilRefoMin{}) : un seuil voisin de 0,45 en arrêterait ainsi la grande majorité sans refuser de question du cours, les dernières étant celles citées dans le texte même du support. La valeur de 0,30 est maintenue par prudence afin de préserver le rappel sur des cours variés (longueur, style, langue), un seuil trop élevé risquant d'écarter des questions valides ; un réglage adaptatif par cours relève des perspectives. Dans tous les cas, les questions proches du sujet sans réponse dans le cours (aucune n'est arrêtée, quel que soit le seuil jusqu'à 0,50) nécessitent une garde au niveau du prompt plutôt qu'un seuil unique.
 
 \begin{table}[H]
 \centering
@@ -1516,7 +1587,7 @@ Le tableau~\ref{tab:bilan-objectifs} reprend les cinq objectifs fixés en introd
 \rowcolor{AkoriBlue}
 \textbf{\color{white}Objectif} & \textbf{\color{white}Vérification} & \textbf{\color{white}Résultat obtenu} & \textbf{\color{white}Bilan} \\ \hline
 \endhead
-1. Ancrer les réponses dans les supports & Passage attendu parmi les 4 transmis ; temps d'indexation avec et sans OCR & Passage retrouvé pour \SeuilCoursRappelPct~\% des questions directes et \SeuilRefoRappelPct~\% des reformulées ; indexation en \IdxDuree~s pour \IdxPages{} pages, +\OcrSurcout~s par page scannée & Atteint ; rappel à renforcer sur les reformulations \\ \hline
+1. Ancrer les réponses dans les supports & Passage attendu parmi les 4 transmis ; temps d'indexation avec et sans OCR & Passage retrouvé pour \SeuilCoursRappelPct~\% des questions directes et \SeuilRefoRappelPct~\% des reformulées ; indexation en \IdxDuree~s pour \IdxPages{} pages, +\OcrSurcout~s par page scannée & Atteint ; rappel à renforcer quand un thème revient dans tout le cours \\ \hline
 2. Recherche sémantique rapide & Temps de recherche (encodage et FAISS), sur processeur seul & \RechMed~ms en médiane, \RechPq~ms au 95\textsuperscript{e} centile & Atteint \\ \hline
 3. Contrôler la pertinence & Refus par le seuil sur les séries « absente » et « hors sujet » ; balayage du seuil & Aucune question du cours refusée à tort ; \SeuilHorsRefus{} questions hors sujet sur \SeuilHorsN{} et \SeuilAbsRefus{} sur \SeuilAbsN{} « absentes » arrêtées par le seuil ; refus final \siGemini{de \GemAbsRefusPct~\% (absentes)}{non mesuré} & Partiel : la consigne d'ancrage reste indispensable \\ \hline
 4. Réactivité & Temps jusqu'au premier mot et réponse complète, comparés au prototype & Étapes de reformulation et de filtrage supprimées ; réponse complète \siGemini{en \GemTotal~s (médiane)}{non mesurée (API inaccessible pendant le banc)} & \siGemini{Atteint}{Recherche : atteint ; génération : à mesurer} \\ \hline
@@ -1641,7 +1712,7 @@ Ces améliorations renforceraient la première étape de la chaîne, sur laquell
 
 \AKORI{} utilise une recherche dense (BGE-M3 et FAISS). Les supports techniques contiennent toutefois des éléments pour lesquels la correspondance exacte est importante : acronymes, noms de fonctions, identifiants, notations. Une évolution consisterait à compléter la recherche dense par une recherche lexicale BM25 \cite{robertson2009bm25}, puis à fusionner les deux classements par \emph{Reciprocal Rank Fusion} \cite{cormack2009rrf}, qui évite de comparer directement des scores de nature différente. Un modèle de réordonnancement (\emph{cross-encoder}) pourrait enfin affiner la sélection des passages.
 
-Le seuil de pertinence pourrait aussi être réglé pour chaque cours. Le banc de test montre que, sur le cours étudié, un seuil voisin de 0,45 écarterait presque toutes les questions hors sujet sans refuser de question légitime (tableau~\ref{tab:balayage}). Une calibration automatique, à partir de questions générées sur le cours et de questions générales, adapterait ce seuil à chaque document au lieu d'une valeur unique.
+Le seuil de pertinence pourrait aussi être réglé pour chaque cours. Le banc de test montre que, sur le cours étudié, un seuil voisin de 0,45 écarterait la grande majorité des questions hors sujet sans refuser de question légitime (tableau~\ref{tab:balayage}). Une calibration automatique, à partir de questions générées sur le cours et de questions générales, adapterait ce seuil à chaque document au lieu d'une valeur unique.
 
 {\renewcommand{\arraystretch}{1.25}
 \begin{longtable}{>{\raggedright\arraybackslash}p{0.23\textwidth}|>{\raggedright\arraybackslash\columncolor{AkoriLight!20}}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.23\textwidth}}
@@ -1748,6 +1819,7 @@ Documentations et ressources en ligne utilisées pour la réalisation d'\AKORI{}
   \webitem{HASHLIB} Python Software Foundation. \textit{hashlib : fonctions de hachage et PBKDF2}, documentation de Python~3. Disponible sur : \url{https://docs.python.org/3/library/hashlib.html} (consulté le 20 novembre 2026).
   \webitem{COLAB} Google. \textit{Google Colaboratory}. Disponible sur : \url{https://colab.research.google.com/} (consulté le 20 novembre 2026).
   \webitem{HF-SPACES} Hugging Face. \textit{Docker Spaces}, documentation du Hub. Disponible sur : \url{https://huggingface.co/docs/hub/spaces-sdks-docker} (consulté le 20 novembre 2026).
+  \webitem{DOCKER} Docker. \textit{Docker documentation}. Disponible sur : \url{https://docs.docker.com/} (consulté le 20 novembre 2026).
 \end{itemize}
 
 % =========================================================================
@@ -1886,7 +1958,7 @@ Une sortie mal formée est rejetée : pour les flashcards, une nouvelle généra
 \section{Paramètres de conception et points de vigilance}
 
 \begin{itemize}[leftmargin=1.5em]
-    \item \textbf{Seuil de filtrage :} le seuil par défaut (0,30) n'arrête qu'une partie des questions hors sujet (\SeuilHorsRefus{} sur \SeuilHorsN{} dans le banc de test), tandis qu'un seuil voisin de 0,45 les arrêterait presque toutes sans refuser de question du cours (tableau~\ref{tab:balayage}). Les questions sans réponse dans le support ayant une similarité comparable à celle des questions légitimes, la consigne d'ancrage reste indispensable.
+    \item \textbf{Seuil de filtrage :} le seuil par défaut (0,30) n'arrête qu'une partie des questions hors sujet (\SeuilHorsRefus{} sur \SeuilHorsN{} dans le banc de test), tandis qu'un seuil voisin de 0,45 en arrêterait la grande majorité sans refuser de question du cours (tableau~\ref{tab:balayage}). Les questions sans réponse dans le support ayant une similarité comparable à celle des questions légitimes, la consigne d'ancrage reste indispensable.
     \item \textbf{Dimensionnement de l'ingestion :} l'encodage vectoriel étant exécuté dans l'application, les documents longs ou scannés allongent le temps d'indexation (environ \IdxParPage~s par page sans GPU, plus \OcrSurcout~s par page scannée).
 \end{itemize}
 

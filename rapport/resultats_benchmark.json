@@ -1,62 +1,62 @@
 {
  "environnement": {
-  "date": "2026-11-11",
+  "date": "2026-12-04",
   "cpu": 4,
   "gpu": "cpu",
   "modele_embedding": "BAAI/bge-m3",
   "seuil": 0.3,
   "k": 4,
-  "chargement_s": 14.2
+  "chargement_s": 78.6
  },
  "indexation": {
-  "pages": 62,
-  "fragments": 185,
-  "duree_s": 116.9,
-  "message": "✅ 'Rapport_AKORI.pdf' indexé avec succès (185 fragments).",
+  "pages": 69,
+  "fragments": 219,
+  "duree_s": 218.3,
+  "message": "✅ 'rapport.pdf' indexé avec succès (219 fragments).",
   "ocr": {
    "pages": 10,
-   "sans_ocr_s": 28.4,
-   "avec_ocr_s": 45.3,
+   "sans_ocr_s": 23.7,
+   "avec_ocr_s": 40.5,
    "moteur": "Tesseract (local)",
-   "message": "✅ 'scan_Rapport_AKORI.pdf' indexé avec succès (24 fragments, OCR sur 10 pages)."
+   "message": "✅ 'scan_rapport.pdf' indexé avec succès (21 fragments, OCR sur 9 pages)."
   }
  },
  "recherche": {
   "n": 55,
-  "mediane_ms": 145.8,
-  "p95_ms": 187.4
+  "mediane_ms": 133.0,
+  "p95_ms": 173.7
  },
  "seuil": {
   "cours": {
    "n": 19,
-   "sim_min": 0.538,
-   "sim_max": 0.705,
-   "sim_mediane": 0.591,
+   "sim_min": 0.48,
+   "sim_max": 0.734,
+   "sim_mediane": 0.578,
    "refuses": 0,
-   "pertinent_dans_k": 18
+   "pertinent_dans_k": 15
   },
   "reformulee": {
    "n": 10,
-   "sim_min": 0.491,
-   "sim_max": 0.638,
-   "sim_mediane": 0.561,
+   "sim_min": 0.472,
+   "sim_max": 0.689,
+   "sim_mediane": 0.575,
    "refuses": 0,
-   "pertinent_dans_k": 7
+   "pertinent_dans_k": 9
   },
   "absente": {
    "n": 6,
-   "sim_min": 0.529,
-   "sim_max": 0.639,
-   "sim_mediane": 0.605,
+   "sim_min": 0.522,
+   "sim_max": 0.656,
+   "sim_mediane": 0.583,
    "refuses": 0,
    "pertinent_dans_k": null
   },
   "hors_sujet": {
    "n": 20,
-   "sim_min": 0.278,
-   "sim_max": 0.461,
-   "sim_mediane": 0.409,
-   "refuses": 3,
+   "sim_min": 0.298,
+   "sim_max": 0.632,
+   "sim_mediane": 0.424,
+   "refuses": 1,
    "pertinent_dans_k": null
   }
  },
@@ -65,111 +65,111 @@
   {
    "serie": "cours",
    "question": "Quel modèle d'embedding utilise AKORI ?",
-   "sim_max": 0.677,
-   "ms": 126.8,
+   "sim_max": 0.651,
+   "ms": 116.7,
    "passage_pertinent": true,
    "pages": [
-    41,
-    30,
-    36,
-    35
+    34,
+    39,
+    64,
+    30
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quelle bibliothèque assure la recherche vectorielle des passages ?",
-   "sim_max": 0.569,
-   "ms": 120.5,
+   "sim_max": 0.564,
+   "ms": 117.2,
    "passage_pertinent": true,
    "pages": [
-    34,
-    31,
-    23,
-    17
+    33,
+    33,
+    30,
+    18
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quelle est la taille des fragments lors du découpage du texte ?",
-   "sim_max": 0.705,
-   "ms": 173.1,
+   "sim_max": 0.734,
+   "ms": 145.8,
    "passage_pertinent": true,
    "pages": [
-    43,
-    43,
-    42,
-    42
+    40,
+    49,
+    41,
+    18
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quel chevauchement est conservé entre deux fragments successifs ?",
-   "sim_max": 0.651,
-   "ms": 156.2,
+   "sim_max": 0.48,
+   "ms": 161.9,
    "passage_pertinent": true,
    "pages": [
-    43,
-    43,
-    55,
-    43
+    40,
+    49,
+    50,
+    41
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Combien de passages sont transmis au modèle génératif pour une question ?",
-   "sim_max": 0.628,
-   "ms": 160.3,
-   "passage_pertinent": true,
+   "sim_max": 0.602,
+   "ms": 131.1,
+   "passage_pertinent": false,
    "pages": [
-    16,
+    32,
     17,
-    26,
-    29
+    14,
+    43
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quel est le seuil de pertinence utilisé par défaut ?",
-   "sim_max": 0.571,
-   "ms": 123.9,
+   "sim_max": 0.574,
+   "ms": 105.1,
    "passage_pertinent": true,
    "pages": [
     26,
-    26,
-    17,
-    28
+    57,
+    51,
+    18
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quel modèle génératif principal est utilisé par AKORI ?",
-   "sim_max": 0.632,
-   "ms": 131.0,
+   "sim_max": 0.627,
+   "ms": 105.4,
    "passage_pertinent": false,
    "pages": [
-    18,
-    16,
-    16,
-    36
+    15,
+    17,
+    17,
+    64
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quelle méthode protège les mots de passe des comptes ?",
-   "sim_max": 0.598,
-   "ms": 148.5,
+   "sim_max": 0.575,
+   "ms": 107.3,
    "passage_pertinent": true,
    "pages": [
     47,
-    59,
-    47,
+    58,
+    66,
     25
    ],
    "refus": false
@@ -177,628 +177,544 @@
   {
    "serie": "cours",
    "question": "Combien d'itérations utilise la dérivation des mots de passe ?",
-   "sim_max": 0.573,
-   "ms": 186.5,
+   "sim_max": 0.507,
+   "ms": 158.1,
    "passage_pertinent": true,
    "pages": [
     47,
-    29,
-    26,
-    23
+    39,
+    58,
+    48
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quelle bibliothèque extrait le texte des fichiers PDF ?",
-   "sim_max": 0.567,
-   "ms": 173.6,
+   "sim_max": 0.612,
+   "ms": 105.4,
    "passage_pertinent": true,
    "pages": [
-    3,
-    55,
-    43,
-    55
+    18,
+    54,
+    68,
+    21
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quel moteur OCR lit les pages scannées ?",
-   "sim_max": 0.589,
-   "ms": 181.1,
+   "sim_max": 0.578,
+   "ms": 105.3,
    "passage_pertinent": true,
    "pages": [
-    42,
-    55,
-    10,
-    27
+    40,
+    59,
+    54,
+    54
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Avec quel outil l'interface web a-t-elle été construite ?",
-   "sim_max": 0.557,
-   "ms": 170.2,
+   "sim_max": 0.578,
+   "ms": 144.6,
    "passage_pertinent": true,
    "pages": [
     20,
-    42,
-    21,
-    16
+    22,
+    22,
+    53
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quel modèle de langage local a été testé au début du projet ?",
-   "sim_max": 0.541,
-   "ms": 137.2,
+   "sim_max": 0.551,
+   "ms": 170.4,
    "passage_pertinent": true,
    "pages": [
-    20,
+    24,
     26,
-    36,
-    25
+    48,
+    34
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quelle latence observait le prototype exécuté localement ?",
-   "sim_max": 0.612,
-   "ms": 139.1,
+   "sim_max": 0.634,
+   "ms": 138.0,
    "passage_pertinent": true,
    "pages": [
+    48,
     26,
-    49,
     25,
-    36
+    35
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quels sont les intervalles de la répétition espacée du plan de révision ?",
-   "sim_max": 0.636,
-   "ms": 157.1,
+   "sim_max": 0.635,
+   "ms": 198.5,
    "passage_pertinent": true,
    "pages": [
     45,
     45,
-    49,
-    58
+    53,
+    48
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Quelle est la dimension des vecteurs produits par BGE-M3 ?",
-   "sim_max": 0.657,
-   "ms": 164.7,
-   "passage_pertinent": true,
+   "sim_max": 0.522,
+   "ms": 158.0,
+   "passage_pertinent": false,
    "pages": [
-    41,
-    36,
-    54,
-    43
+    51,
+    39,
+    33,
+    48
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Que signifie le sigle RAG ?",
-   "sim_max": 0.538,
-   "ms": 100.8,
+   "sim_max": 0.537,
+   "ms": 102.3,
    "passage_pertinent": true,
    "pages": [
-    16,
-    13,
-    28,
-    6
+    15,
+    17,
+    17,
+    21
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Sur combien de points la colle orale est-elle notée ?",
-   "sim_max": 0.591,
-   "ms": 171.0,
-   "passage_pertinent": true,
+   "sim_max": 0.584,
+   "ms": 146.9,
+   "passage_pertinent": false,
    "pages": [
     45,
-    47,
     46,
-    20
+    46,
+    59
    ],
    "refus": false
   },
   {
    "serie": "cours",
    "question": "Où sont enregistrées les données lorsque l'application tourne sur Colab ?",
-   "sim_max": 0.588,
-   "ms": 164.6,
+   "sim_max": 0.584,
+   "ms": 307.0,
    "passage_pertinent": true,
    "pages": [
-    20,
-    52,
-    23,
-    48
+    53,
+    21,
+    26,
+    25
    ],
    "refus": false
   },
   {
    "serie": "reformulee",
    "question": "Quel outil compare les vecteurs pour retrouver les extraits les plus proches ?",
-   "sim_max": 0.58,
-   "ms": 185.3,
+   "sim_max": 0.656,
+   "ms": 154.1,
    "passage_pertinent": true,
    "pages": [
-    34,
-    31,
-    35,
-    31
+    33,
+    30,
+    18,
+    30
    ],
    "refus": false
   },
   {
    "serie": "reformulee",
    "question": "Avec quel modèle les textes sont-ils transformés en listes de nombres ?",
-   "sim_max": 0.568,
-   "ms": 230.3,
+   "sim_max": 0.561,
+   "ms": 155.3,
    "passage_pertinent": true,
    "pages": [
-    30,
+    29,
     30,
     29,
-    16
+    39
    ],
    "refus": false
   },
   {
    "serie": "reformulee",
    "question": "Comment l'application lit-elle les pages qui ne sont que des images ?",
-   "sim_max": 0.638,
-   "ms": 140.0,
+   "sim_max": 0.689,
+   "ms": 155.5,
    "passage_pertinent": true,
    "pages": [
-    16,
-    20,
-    42,
-    55
+    26,
+    18,
+    54,
+    40
    ],
    "refus": false
   },
   {
    "serie": "reformulee",
    "question": "Que fait l'assistant quand aucun extrait n'est assez proche de la demande ?",
-   "sim_max": 0.553,
-   "ms": 145.8,
-   "passage_pertinent": false,
-   "pages": [
-    15,
-    13,
-    14,
-    14
-   ],
-   "refus": false
-  },
-  {
-   "serie": "reformulee",
-   "question": "Pourquoi a-t-on renoncé à faire tourner le modèle de langage sur la machine ?",
-   "sim_max": 0.491,
-   "ms": 170.8,
+   "sim_max": 0.612,
+   "ms": 157.8,
    "passage_pertinent": true,
    "pages": [
-    36,
-    23,
-    20,
-    41
-   ],
-   "refus": false
-  },
-  {
-   "serie": "reformulee",
-   "question": "Comment les secrets de connexion des utilisateurs sont-ils conservés de façon sûre ?",
-   "sim_max": 0.583,
-   "ms": 163.8,
-   "passage_pertinent": true,
-   "pages": [
-    47,
-    59,
-    47,
-    21
-   ],
-   "refus": false
-  },
-  {
-   "serie": "reformulee",
-   "question": "Quelle est la longueur de chaque morceau de texte indexé ?",
-   "sim_max": 0.591,
-   "ms": 123.0,
-   "passage_pertinent": true,
-   "pages": [
-    43,
-    43,
-    43,
-    41
-   ],
-   "refus": false
-  },
-  {
-   "serie": "reformulee",
-   "question": "Sur quel principe de psychologie reposent les cartes mémoire et les questionnaires ?",
-   "sim_max": 0.505,
-   "ms": 148.4,
-   "passage_pertinent": false,
-   "pages": [
-    3,
-    32,
-    46,
+    66,
+    67,
+    16,
     23
    ],
    "refus": false
   },
   {
    "serie": "reformulee",
-   "question": "Comment l'application continue-t-elle de répondre quand le service d'IA est saturé ?",
-   "sim_max": 0.543,
-   "ms": 189.3,
+   "question": "Pourquoi a-t-on renoncé à faire tourner le modèle de langage sur la machine ?",
+   "sim_max": 0.472,
+   "ms": 159.9,
+   "passage_pertinent": true,
+   "pages": [
+    39,
+    17,
+    18,
+    48
+   ],
+   "refus": false
+  },
+  {
+   "serie": "reformulee",
+   "question": "Comment les secrets de connexion des utilisateurs sont-ils conservés de façon sûre ?",
+   "sim_max": 0.589,
+   "ms": 150.7,
+   "passage_pertinent": true,
+   "pages": [
+    47,
+    66,
+    58,
+    47
+   ],
+   "refus": false
+  },
+  {
+   "serie": "reformulee",
+   "question": "Quelle est la longueur de chaque morceau de texte indexé ?",
+   "sim_max": 0.609,
+   "ms": 108.0,
+   "passage_pertinent": true,
+   "pages": [
+    41,
+    49,
+    40,
+    49
+   ],
+   "refus": false
+  },
+  {
+   "serie": "reformulee",
+   "question": "Sur quel principe de psychologie reposent les cartes mémoire et les questionnaires ?",
+   "sim_max": 0.527,
+   "ms": 140.5,
    "passage_pertinent": false,
    "pages": [
-    13,
-    15,
-    29,
-    21
+    31,
+    46,
+    23,
+    46
+   ],
+   "refus": false
+  },
+  {
+   "serie": "reformulee",
+   "question": "Comment l'application continue-t-elle de répondre quand le service d'IA est saturé ?",
+   "sim_max": 0.538,
+   "ms": 158.3,
+   "passage_pertinent": true,
+   "pages": [
+    22,
+    14,
+    21,
+    29
    ],
    "refus": false
   },
   {
    "serie": "reformulee",
    "question": "Où peut-on héberger l'application pour qu'elle ait une adresse permanente ?",
-   "sim_max": 0.555,
-   "ms": 205.5,
+   "sim_max": 0.561,
+   "ms": 181.5,
    "passage_pertinent": true,
    "pages": [
-    48,
-    24,
-    25,
-    20
+    47,
+    47,
+    21,
+    24
    ],
    "refus": false
   },
   {
    "serie": "absente",
-   "question": "Quelle est la taille maximale d'un PDF importé ?",
-   "sim_max": 0.62,
-   "ms": 129.4,
+   "question": "Combien de temps reste valide le jeton de connexion mémorisée ?",
+   "sim_max": 0.522,
+   "ms": 145.8,
    "passage_pertinent": null,
    "pages": [
-    43,
-    17,
-    51,
-    35
+    35,
+    47,
+    48,
+    25
    ],
    "refus": false
   },
   {
    "serie": "absente",
    "question": "Combien coûte un abonnement mensuel à AKORI ?",
-   "sim_max": 0.592,
-   "ms": 144.5,
+   "sim_max": 0.591,
+   "ms": 113.8,
    "passage_pertinent": null,
    "pages": [
-    59,
-    18,
-    36,
-    59
+    58,
+    69,
+    19,
+    34
    ],
    "refus": false
   },
   {
    "serie": "absente",
    "question": "Quelle version de Python est utilisée dans l'image Docker ?",
-   "sim_max": 0.551,
-   "ms": 155.2,
+   "sim_max": 0.576,
+   "ms": 122.3,
    "passage_pertinent": null,
    "pages": [
+    63,
     21,
-    22,
-    20,
-    28
+    28,
+    25
    ],
    "refus": false
   },
   {
    "serie": "absente",
    "question": "Sur quel port réseau l'application écoute-t-elle sur le serveur ?",
-   "sim_max": 0.529,
-   "ms": 181.3,
+   "sim_max": 0.546,
+   "ms": 164.5,
    "passage_pertinent": null,
    "pages": [
+    40,
+    24,
     27,
-    22,
-    25,
-    42
+    21
    ],
    "refus": false
   },
   {
    "serie": "absente",
    "question": "Combien d'étudiants ont testé AKORI pendant le semestre ?",
-   "sim_max": 0.618,
-   "ms": 180.2,
+   "sim_max": 0.635,
+   "ms": 156.2,
    "passage_pertinent": null,
    "pages": [
-    60,
-    52,
-    59,
-    18
+    58,
+    53,
+    49,
+    4
    ],
    "refus": false
   },
   {
    "serie": "absente",
    "question": "AKORI fonctionne-t-il sur un Raspberry Pi ?",
-   "sim_max": 0.639,
-   "ms": 134.2,
+   "sim_max": 0.656,
+   "ms": 115.9,
    "passage_pertinent": null,
    "pages": [
-    18,
-    60,
-    52,
-    36
+    47,
+    69,
+    19,
+    19
    ],
    "refus": false
   },
   {
    "serie": "hors_sujet",
    "question": "Quelle est la capitale de l'Australie ?",
-   "sim_max": 0.296,
-   "ms": 158.6,
+   "sim_max": 0.298,
+   "ms": 112.8,
    "passage_pertinent": null,
    "pages": [
-    29,
-    21,
-    21,
-    61
+    17,
+    22,
+    61,
+    15
    ],
    "refus": true
   },
   {
    "serie": "hors_sujet",
    "question": "Comment fonctionne la photosynthèse chez les plantes ?",
-   "sim_max": 0.434,
-   "ms": 140.7,
+   "sim_max": 0.449,
+   "ms": 121.8,
    "passage_pertinent": null,
    "pages": [
-    39,
-    29,
-    13,
-    57
+    18,
+    14,
+    22,
+    29
    ],
    "refus": false
   },
   {
    "serie": "hors_sujet",
    "question": "Qui a peint le tableau de la Joconde ?",
-   "sim_max": 0.278,
-   "ms": 144.3,
+   "sim_max": 0.52,
+   "ms": 117.1,
    "passage_pertinent": null,
    "pages": [
-    24,
-    7,
+    50,
     46,
-    32
-   ],
-   "refus": true
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Quelle est la formule de l'aire d'un cercle ?",
-   "sim_max": 0.385,
-   "ms": 182.2,
-   "passage_pertinent": null,
-   "pages": [
-    41,
-    18,
-    56,
-    50
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Expliquez la théorie de la relativité restreinte d'Einstein.",
-   "sim_max": 0.444,
-   "ms": 185.4,
-   "passage_pertinent": null,
-   "pages": [
-    32,
-    5,
-    33,
-    6
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Comment préparer une pâte à crêpes ?",
-   "sim_max": 0.41,
-   "ms": 126.9,
-   "passage_pertinent": null,
-   "pages": [
-    32,
-    45,
-    33,
-    16
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Quelles sont les causes de la Première Guerre mondiale ?",
-   "sim_max": 0.365,
-   "ms": 131.7,
-   "passage_pertinent": null,
-   "pages": [
-    5,
-    12,
-    15,
-    12
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Quel est le rôle des mitochondries dans la cellule ?",
-   "sim_max": 0.41,
-   "ms": 130.9,
-   "passage_pertinent": null,
-   "pages": [
-    29,
-    43,
-    32,
+    26,
     39
    ],
    "refus": false
   },
   {
    "serie": "hors_sujet",
-   "question": "Comment calculer la dérivée d'une fonction polynomiale ?",
-   "sim_max": 0.413,
-   "ms": 179.7,
+   "question": "Quelle est la formule de l'aire d'un cercle ?",
+   "sim_max": 0.402,
+   "ms": 149.3,
    "passage_pertinent": null,
    "pages": [
-    41,
-    24,
-    29,
+    19,
+    50,
+    32,
     51
    ],
    "refus": false
   },
   {
    "serie": "hors_sujet",
+   "question": "Expliquez la théorie de la relativité restreinte d'Einstein.",
+   "sim_max": 0.436,
+   "ms": 151.1,
+   "passage_pertinent": null,
+   "pages": [
+    5,
+    44,
+    5,
+    14
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Comment préparer une pâte à crêpes ?",
+   "sim_max": 0.458,
+   "ms": 108.5,
+   "passage_pertinent": null,
+   "pages": [
+    40,
+    32,
+    65,
+    45
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Quelles sont les causes de la Première Guerre mondiale ?",
+   "sim_max": 0.357,
+   "ms": 115.0,
+   "passage_pertinent": null,
+   "pages": [
+    5,
+    16,
+    14,
+    15
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Quel est le rôle des mitochondries dans la cellule ?",
+   "sim_max": 0.405,
+   "ms": 117.4,
+   "passage_pertinent": null,
+   "pages": [
+    29,
+    18,
+    37,
+    18
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Comment calculer la dérivée d'une fonction polynomiale ?",
+   "sim_max": 0.437,
+   "ms": 152.3,
+   "passage_pertinent": null,
+   "pages": [
+    56,
+    33,
+    39,
+    18
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
    "question": "Qu'est-ce que le protocole de routage OSPF ?",
-   "sim_max": 0.438,
-   "ms": 148.8,
+   "sim_max": 0.426,
+   "ms": 154.9,
    "passage_pertinent": null,
    "pages": [
     10,
-    21,
-    17,
-    27
+    7,
+    59,
+    21
    ],
    "refus": false
   },
   {
    "serie": "hors_sujet",
    "question": "Quel est le plus long fleuve d'Afrique ?",
-   "sim_max": 0.326,
-   "ms": 121.0,
+   "sim_max": 0.333,
+   "ms": 107.1,
    "passage_pertinent": null,
    "pages": [
-    36,
-    61,
     39,
-    41
+    61,
+    61,
+    6
    ],
    "refus": false
   },
   {
    "serie": "hors_sujet",
    "question": "Comment fonctionne un moteur à explosion ?",
-   "sim_max": 0.445,
-   "ms": 105.4,
+   "sim_max": 0.446,
+   "ms": 99.5,
    "passage_pertinent": null,
    "pages": [
     6,
-    32,
-    29,
-    42
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Quelles sont les règles du hors-jeu au football ?",
-   "sim_max": 0.374,
-   "ms": 123.7,
-   "passage_pertinent": null,
-   "pages": [
-    50,
-    20,
-    23,
-    17
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Qu'est-ce que l'inflation en économie ?",
-   "sim_max": 0.416,
-   "ms": 143.8,
-   "passage_pertinent": null,
-   "pages": [
-    24,
-    12,
-    41,
-    13
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Comment soigner une grippe saisonnière ?",
-   "sim_max": 0.353,
-   "ms": 112.2,
-   "passage_pertinent": null,
-   "pages": [
-    58,
-    32,
-    20,
-    17
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Quelle est la vitesse de la lumière dans le vide ?",
-   "sim_max": 0.408,
-   "ms": 116.2,
-   "passage_pertinent": null,
-   "pages": [
-    24,
     31,
-    50,
-    34
-   ],
-   "refus": false
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Qui a écrit le roman Les Misérables ?",
-   "sim_max": 0.297,
-   "ms": 101.8,
-   "passage_pertinent": null,
-   "pages": [
-    32,
-    29,
-    61,
-    61
-   ],
-   "refus": true
-  },
-  {
-   "serie": "hors_sujet",
-   "question": "Comment fonctionne la blockchain du Bitcoin ?",
-   "sim_max": 0.461,
-   "ms": 89.4,
-   "passage_pertinent": null,
-   "pages": [
-    47,
-    41,
     39,
     29
    ],
@@ -806,29 +722,113 @@
   },
   {
    "serie": "hors_sujet",
-   "question": "Quelles sont les étapes de la mitose ?",
-   "sim_max": 0.419,
-   "ms": 111.7,
+   "question": "Quelles sont les règles du hors-jeu au football ?",
+   "sim_max": 0.423,
+   "ms": 133.0,
    "passage_pertinent": null,
    "pages": [
-    43,
+    66,
+    59,
+    18,
+    66
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Qu'est-ce que l'inflation en économie ?",
+   "sim_max": 0.43,
+   "ms": 152.2,
+   "passage_pertinent": null,
+   "pages": [
+    14,
+    31,
+    5,
+    14
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Comment soigner une grippe saisonnière ?",
+   "sim_max": 0.369,
+   "ms": 101.1,
+   "passage_pertinent": null,
+   "pages": [
+    65,
+    18,
+    59,
+    32
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Quelle est la vitesse de la lumière dans le vide ?",
+   "sim_max": 0.409,
+   "ms": 121.6,
+   "passage_pertinent": null,
+   "pages": [
+    18,
+    48,
+    50,
+    24
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Qui a écrit le roman Les Misérables ?",
+   "sim_max": 0.306,
+   "ms": 102.7,
+   "passage_pertinent": null,
+   "pages": [
+    69,
+    61,
+    29,
+    31
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Comment fonctionne la blockchain du Bitcoin ?",
+   "sim_max": 0.632,
+   "ms": 88.8,
+   "passage_pertinent": null,
+   "pages": [
+    50,
     47,
-    6,
-    16
+    24,
+    22
+   ],
+   "refus": false
+  },
+  {
+   "serie": "hors_sujet",
+   "question": "Quelles sont les étapes de la mitose ?",
+   "sim_max": 0.44,
+   "ms": 120.3,
+   "passage_pertinent": null,
+   "pages": [
+    50,
+    48,
+    41,
+    32
    ],
    "refus": false
   },
   {
    "serie": "hors_sujet",
    "question": "Comment se forme un arc-en-ciel ?",
-   "sim_max": 0.406,
-   "ms": 95.1,
+   "sim_max": 0.392,
+   "ms": 99.9,
    "passage_pertinent": null,
    "pages": [
+    14,
+    15,
     29,
-    13,
-    39,
-    14
+    16
    ],
    "refus": false
   }
