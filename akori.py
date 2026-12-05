@@ -1272,122 +1272,55 @@ def _oral_caption(st):
   return f"{st['orals']} colle(s) · moyenne {st['oral_avg']:.1f}/10"
 
 
-def global_progress_html(active_doc=None):
-  if not documents_db:
-    return """<div class='progress-empty'><b>Votre progression commencera ici.</b><br>Importez un cours pour créer votre premier suivi. Tant qu'aucun cours n'est chargé, la progression reste à 0 %.</div>"""
-  st = _global_progress_stats()
-  pct = st['percent']
-  gp_mood = "wave" if not st["started"] else ("celebrate" if pct >= 80 else ("happy" if pct >= 50 else ("encourage" if pct >= 20 else "sad")))
-
-  # Même présentation que la vue détaillée : une ligne par indicateur, avec sa barre et sa légende.
-  def row(icon, title, value, shown, caption):
-    on = shown != "—"
-    return (f"<div class='act-row {'act-on' if on else 'act-off'}'><div class='act-head'><span class='act-name'>{icon} {title}</span><b>{shown}</b></div>"
-            f"<div class='act-bar'><i style='width:{max(0, min(100, value)) if on else 0}%'></i></div>"
-            f"<div class='act-foot'><small>{_escape_html(caption)}</small></div></div>")
-
-  started_pct = round(st["started"] / st["courses"] * 100) if st["courses"] else 0
-  flash_pct = round(st["known"] / st["flashcards"] * 100) if st["flashcards"] else 0
-  rows = (
-      row("📚", "Cours commencés", started_pct, f"{st['started']}/{st['courses']}",
-          "Un cours est commencé dès qu'une activité y est lancée.")
-      + row("🎰", "Flashcards maîtrisées", flash_pct, f"{st['known']}/{st['flashcards']}" if st["flashcards"] else "—",
-            f"{flash_pct} % de vos cartes sont marquées « je savais »." if st["flashcards"] else "Aucune série de flashcards pour l'instant.")
-      + row("🎯", "Moyenne des quiz", st["quiz_avg"] or 0, f"{st['quiz_avg']}%" if st["quiz_avg"] is not None else "—",
-            f"{st['quizzes']} quiz terminé(s), tous cours confondus." if st["quizzes"] else "Aucun quiz terminé pour l'instant.")
-      + row("🎤", "Moyenne des colles orales", round((st["oral_avg"] or 0) * 10), f"{st['oral_avg']:.1f}/10" if st["oral_avg"] is not None else "—",
-            f"{st['orals']} colle(s) passée(s)." if st["orals"] else "Aucune colle orale pour l'instant."))
-  courses = []
-  for i, (name, data) in enumerate(documents_db.items()):
-    cpct = _course_stats(name)["percent"]
-    title = data.get("title") or os.path.splitext(name)[0]
-    active = " gp-active" if name == active_doc else ""
-    courses.append(f"<div class='gp-course gp-open gp-at-{i}{active}' role='button' tabindex='0' title='Voir le détail de ce cours'>"
-                   f"<span class='gp-cname'>{_escape_html(title)}</span><div class='act-bar'><i style='width:{cpct}%'></i></div><b>{cpct}%</b></div>")
-  return (_progress_carousel_html()
-          + f"<div class='progress-hero gp-hero gp-open' role='button' tabindex='0' title='Voir le détail par cours'>"
-            f"<div class='progress-ring' style='--progress:{pct}%;'><span class='cu'>{pct}%</span></div>"
-            f"<div class='gp-copy'><div class='progress-title'>Progression globale</div>"
-            f"<div class='progress-sub'>Moyenne de vos {st['courses']} cours. Chaque cours compte trois activités : flashcards, quiz et colle orale.</div>"
-            f"<span class='gp-hint'>Voir le détail par cours →</span></div><div class='gp-ms'>{mascot_svg(gp_mood)}</div></div>"
-          + f"<div class='act-list gp-acts'>{rows}</div>"
-          + f"<div class='gp-courses'><span class='eyebrow'>PAR COURS</span>{''.join(courses)}</div>")
+def _pv_key(name):
+  """Identifiant stable d'un cours dans la page Progression (classe CSS, ne dépend pas de l'ordre des cours)."""
+  return hashlib.md5(name.encode("utf-8")).hexdigest()[:10]
 
 
-GP_COLORS = ["#4f6df5", "#8e6cf4"]   # palette de l'application (bleu → violet), comme les autres barres
-FR_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+def _pv_bar_row(icon, title, value, shown, caption, extra=""):
+  on = shown != "—"
+  return (f"<div class='act-row {'act-on' if on else 'act-off'}'><div class='act-head'><span class='act-name'>{icon} {title}</span><b>{shown}</b></div>"
+          f"<div class='act-bar'><i style='width:{max(0, min(100, value)) if on else 0}%'></i></div>"
+          f"<div class='act-foot'><small>{_escape_html(caption)}</small>{extra}</div></div>")
 
 
-def _progress_carousel_html():
-    """Détail de la progression : une carte par cours, à faire défiler (flèches, glisser, clavier)."""
-    try:
-        sessions = _read_sessions()
-    except Exception:
-        sessions = []
-    last = {}
-    for rec in sessions:
-        d = _parse_day(rec.get("t"))
-        if d and rec.get("doc"):
-            last[rec["doc"]] = max(last.get(rec["doc"], d), d)
-    try:
-        mods = _space()["modules"]
-        plan = _space().get("plan") or {}
-    except Exception:
-        mods, plan = {}, {}
-    exam = _parse_day(plan.get("exam_date")) if plan and plan.get("context") != "free" else None
-    exam_names = set(_plan_cfg_names(plan)) if exam else set()
-    cards = []
-    for i, (name, data) in enumerate(documents_db.items()):
-        cs = _course_stats(name)
-        pct = cs["percent"]
-        color = GP_COLORS[i % len(GP_COLORS)]
-        day = last.get(name) or _parse_day(data.get("added_at"))
-        when = f"{day.day} {FR_MONTHS[day.month - 1]} {day.year}" if day else ""
-        title = data.get("title") or os.path.splitext(name)[0]
-        title = title if len(title) <= 46 else title[:44] + "…"
-        mod = (mods.get(data.get("module") or "") or {}).get("name") or "Sans module"
-        circ = 2 * 3.14159 * 52
-        dash = circ * pct / 100
-        val = (f"<circle cx='70' cy='70' r='52' class='gp-val' stroke='{color}' stroke-dasharray='{dash:.1f} {circ:.1f}' transform='rotate(-90 70 70)'/>"
-               if pct > 0 else "")
-        ring = (f"<svg viewBox='0 0 140 140' class='gp-ring' aria-hidden='true'><circle cx='70' cy='70' r='52' class='gp-track-c'/>{val}</svg>"
-                f"<b class='gp-pct'>{pct}%</b>")
-        bars = "".join(
-            f"<div class='gp-bar'><span>{lab}</span><div><i style='width:{v}%'></i></div><em>{shown}</em></div>"
-            for lab, v, shown in (
-                ("Flashcards", cs["flash_pct"], f"{cs['flash_pct']}%" if cs["flash_answered"] else "—"),
-                ("Quiz", cs["quiz_pct"], f"{cs['quiz_pct']}%" if cs["quizzes"] else "—"),
-                ("Colle orale", cs["oral_pct"], f"{cs['oral_pct']}%" if cs["orals"] else "—")))
-        dots = "".join(f"<span class='gp-dot{' on' if on else ''}' title='{lab}'>{ico}</span>" for lab, ico, on in (
-            ("Flashcards", "🎰", cs["flash_answered"] > 0), ("Quiz", "🎯", cs["quizzes"] > 0), ("Colle orale", "🎤", cs["orals"] > 0)))
-        if exam and name in exam_names and exam >= _date.today():
-            left = (exam - _date.today()).days
-            chip = "Examen aujourd'hui" if left == 0 else f"Examen dans {left} j"
-        else:
-            chip = f"{cs['started']}/3 activités"
-        cards.append(f"<article class='gp-card' style='--c:{color}'><div class='gp-glow'></div><div class='gp-date'>{when}</div>"
-                     f"<h3 title='{_escape_html(name)}'>{_escape_html(title)}</h3><div class='gp-sub'>{_escape_html(mod)}</div>"
-                     f"<div class='gp-ringwrap'>{ring}</div><div class='gp-bars'>{bars}</div>"
-                     f"<div class='gp-foot'><div class='gp-dots'>{dots}</div><span class='gp-chip'>{chip}</span></div></article>")
-    if not cards:
-        return ""
-    nav = ("<button type='button' class='gp-nav gp-prev' aria-label='Cours précédent'>‹</button>"
-           "<button type='button' class='gp-nav gp-next' aria-label='Cours suivant'>›</button>") if len(cards) > 1 else ""
-    pager = "".join(f"<i class='{'on' if i == 0 else ''}'></i>" for i in range(len(cards))) if len(cards) > 1 else ""
-    return (f"<div class='gp-modal' role='dialog' aria-modal='true' aria-label='Détail de la progression'>"
-            f"<button type='button' class='gp-close' aria-label='Fermer'>✕</button>"
-            f"<div class='gp-stage'>{''.join(cards)}</div>{nav}<div class='gp-pager'>{pager}</div></div>")
+def _pv_course_meta():
+  """Module, dernière séance et examen éventuel de chaque cours (affichés dans la vue « par cours »)."""
+  try:
+    sessions = _read_sessions()
+  except Exception:
+    sessions = []
+  last = {}
+  for rec in sessions:
+    d = _parse_day(rec.get("t"))
+    if d and rec.get("doc"):
+      last[rec["doc"]] = max(last.get(rec["doc"], d), d)
+  try:
+    space = _space()
+    mods, plan = space["modules"], space.get("plan") or {}
+  except Exception:
+    mods, plan = {}, {}
+  exam = _parse_day(plan.get("exam_date")) if plan and plan.get("context") != "free" else None
+  exam_names = set(_plan_cfg_names(plan)) if exam else set()
+  meta = {}
+  for name, data in documents_db.items():
+    day = last.get(name) or _parse_day(data.get("added_at"))
+    bits = [(mods.get(data.get("module") or "") or {}).get("name") or "Sans module"]
+    if day:
+      bits.append(f"dernière séance le {day.day} {FR_MONTHS[day.month - 1]}" if name in last else f"ajouté le {day.day} {FR_MONTHS[day.month - 1]}")
+    if exam and name in exam_names and exam >= _date.today():
+      left = (exam - _date.today()).days
+      bits.append("examen aujourd'hui" if left == 0 else f"examen dans {left} j")
+    meta[name] = " · ".join(bits)
+  return meta
 
 
-def progress_detail_html(active_doc=None):
-  if not documents_db:
-    return """<div class='progress-empty'><b>Aucune progression à afficher.</b><br>Importez un cours puis utilisez les flashcards ou terminez un quiz pour commencer à construire votre progression.</div>"""
-  if not active_doc or active_doc not in documents_db:
-    active_doc = next(iter(documents_db))
-  data = documents_db[active_doc]
-  cs = _course_stats(active_doc)
-  pct = cs["percent"]
-  topics = _progress_topics(active_doc)
+def _course_detail_html(name, active_doc=None):
+  """Détail complet d'un cours : taux de chaque fonctionnalité, autres activités, prochaine étape, points forts/faibles."""
+  data = documents_db[name]
+  cs = _course_stats(name)
+  is_active = name == active_doc
+  topics = _progress_topics(name)
   strengths = [(t, round(v["correct"] / v["total"] * 100)) for t, v in topics.items() if v["total"] and v["correct"] / v["total"] >= .75]
   weaknesses = [(t, round(v["correct"] / v["total"] * 100)) for t, v in topics.items() if v["total"] and v["correct"] / v["total"] < .60]
   if not topics:
@@ -1397,18 +1330,26 @@ def progress_detail_html(active_doc=None):
     strengths_html = "".join(f"<div class='strength-row'><span>{_escape_html(t)}</span><b>{score}%</b></div>" for t, score in sorted(strengths, key=lambda x: -x[1])) or "<div class='progress-note'>Aucun point fort clairement établi pour le moment.</div>"
     weaknesses_html = "".join(f"<div class='weakness-row'><span>{_escape_html(t)}</span><b>{score}%</b></div>" for t, score in sorted(weaknesses, key=lambda x: x[1])) or "<div class='progress-note'>Aucun point faible clairement établi pour le moment.</div>"
 
-  def activity(title, icon, value, started, caption, target):
-    shown = f"{value}%" if started else "—"
-    state = "act-on" if started else "act-off"
-    return (f"<div class='act-row {state}'><div class='act-head'><span class='act-name'>{icon} {title}</span><b>{shown}</b></div>"
-            f"<div class='act-bar'><i style='width:{value if started else 0}%'></i></div>"
-            f"<div class='act-foot'><small>{_escape_html(caption)}</small>"
-            f"<button type='button' class='ak-act ak-go ak-t-{target}'>▶ <span>{'Continuer' if started else 'Commencer'}</span></button></div></div>")
+  def go(target, started):
+    # Les boutons ouvrent la page de l'activité pour le cours actif : on ne les montre que sur ce cours.
+    return (f"<button type='button' class='ak-act ak-go ak-t-{target}'>▶ <span>{'Continuer' if started else 'Commencer'}</span></button>"
+            if is_active else "")
 
-  activities = (
-      activity("Flashcards", "🎰", cs["flash_pct"], cs["flash_total"] > 0 and cs["flash_answered"] > 0, _flash_caption(cs), "flash")
-      + activity("Quiz / QCM", "🎯", cs["quiz_pct"], cs["quizzes"] > 0, _quiz_caption(cs), "quiz")
-      + activity("Colle orale", "🎤", cs["oral_pct"], cs["orals"] > 0, _oral_caption(cs), "oral"))
+  flash_on = cs["flash_total"] > 0 and cs["flash_answered"] > 0
+  cover = round(cs["flash_answered"] / cs["flash_total"] * 100) if cs["flash_total"] else 0
+  scored = (
+      _pv_bar_row("🎰", "Flashcards maîtrisées", cs["flash_pct"], f"{cs['flash_pct']}%" if flash_on else "—", _flash_caption(cs), go("flash", flash_on))
+      + _pv_bar_row("🎯", "Quiz / QCM", cs["quiz_pct"], f"{cs['quiz_pct']}%" if cs["quizzes"] else "—", _quiz_caption(cs), go("quiz", cs["quizzes"] > 0))
+      + _pv_bar_row("🎤", "Colle orale", cs["oral_pct"], f"{cs['oral_pct']}%" if cs["orals"] else "—", _oral_caption(cs), go("oral", cs["orals"] > 0)))
+  others = (
+      _pv_bar_row("🃏", "Flashcards parcourues", cover, f"{cover}%" if cs["flash_total"] else "—",
+                  f"{cs['flash_answered']} carte(s) vue(s) sur {cs['flash_total']}." if cs["flash_total"] else "Aucune série de flashcards pour l'instant.")
+      + _pv_bar_row("📝", "Résumé du cours", 100 if cs["summary"] else 0, "généré" if cs["summary"] else "—",
+                    "Le résumé de ce cours est prêt." if cs["summary"] else "Pas encore généré.", go("summary", cs["summary"]))
+      + _pv_bar_row("💬", "Questions à l'assistant", 100 if cs["questions"] else 0, str(cs["questions"]) if cs["questions"] else "—",
+                    "Nombre de questions posées sur ce cours." if cs["questions"] else "Aucune question posée pour l'instant.", go("assistant", cs["questions"] > 0))
+      + _pv_bar_row("📌", "Chapitres épinglés", 100 if cs["pins"] else 0, str(cs["pins"]) if cs["pins"] else "—",
+                    "Chapitres gardés dans « À revoir »." if cs["pins"] else "Aucun chapitre épinglé pour l'instant."))
   if not cs["flash_answered"]:
     nxt = ("Générez vos flashcards pour commencer à mémoriser.", "flash", "Flashcards")
   elif not cs["quizzes"]:
@@ -1419,23 +1360,76 @@ def progress_detail_html(active_doc=None):
     nxt = (f"Revoyez vos {cs['flash_review']} flashcard(s) marquée(s) « à revoir ».", "flash", "Flashcards")
   else:
     nxt = ("Bravo : les trois activités sont lancées. Continuez pour monter vers 100 %.", "assistant", "Assistant IA")
-  info = (f"<div class='info-chips'><span><b>{cs['questions']}</b> question(s) posée(s) à l'assistant</span>"
-          f"<span>Résumé : <b>{'généré' if cs['summary'] else 'non généré'}</b></span>"
-          f"<span><b>{cs['pins']}</b> chapitre(s) épinglé(s) dans À revoir</span></div>")
+  nxt_btn = (f"<button type='button' class='ak-act ak-go ak-t-{nxt[1]}'>▶ <span>{nxt[2]}</span></button>" if is_active
+             else "<small class='pv-note'>Choisissez ce cours comme cours actif pour reprendre ses activités.</small>")
+  title = data.get("title") or os.path.splitext(name)[0]
   return f"""
   <div class='progress-hero'>
-    <div class='progress-ring' style='--progress:{pct}%;'><span class='cu'>{pct}%</span></div>
-    <div><div class='progress-title'>Progression du cours · {_escape_html(data.get('title') or active_doc)}</div>
+    <div class='progress-ring' style='--progress:{cs["percent"]}%;'><span class='cu'>{cs["percent"]}%</span></div>
+    <div><div class='progress-title'>Progression du cours · {_escape_html(title)}</div>
     <div class='progress-sub'>{cs['started']}/3 activités commencées · une activité non commencée compte pour 0 %.</div></div>
   </div>
-  <div class='act-list'>{activities}</div>
-  {info}
-  <div class='next-step'><div><span class='eyebrow'>PROCHAINE ÉTAPE</span><p>{nxt[0]}</p></div><button type='button' class='ak-act ak-go ak-t-{nxt[1]}'>▶ <span>{nxt[2]}</span></button></div>
+  <span class='eyebrow pv-eyebrow'>ACTIVITÉS NOTÉES · elles forment la progression du cours</span>
+  <div class='act-list'>{scored}</div>
+  <span class='eyebrow pv-eyebrow'>AUTRES ACTIVITÉS</span>
+  <div class='act-list'>{others}</div>
+  <div class='next-step'><div><span class='eyebrow'>PROCHAINE ÉTAPE</span><p>{nxt[0]}</p></div>{nxt_btn}</div>
   <div class='progress-columns'>
     <div class='progress-box'><h3>✦ Points forts</h3><small class='progress-src'>d'après vos réponses de quiz sur ce cours</small>{strengths_html}</div>
     <div class='progress-box'><h3>↗ Points faibles</h3><small class='progress-src'>d'après vos réponses de quiz sur ce cours</small>{weaknesses_html}</div>
   </div>
   """
+
+
+def global_progress_html(active_doc=None):
+  """Page Progression sur trois niveaux, un seul affiché à la fois (le navigateur bascule de l'un à l'autre) :
+  1. vue globale (par défaut) ; 2. un clic : progression de chaque cours ; 3. un clic sur un cours : son détail complet."""
+  if not documents_db:
+    return """<div class='progress-empty'><b>Votre progression commencera ici.</b><br>Importez un cours pour créer votre premier suivi. Tant qu'aucun cours n'est chargé, la progression reste à 0 %.</div>"""
+  st = _global_progress_stats()
+  pct = st["percent"]
+  gp_mood = "wave" if not st["started"] else ("celebrate" if pct >= 80 else ("happy" if pct >= 50 else ("encourage" if pct >= 20 else "sad")))
+  chips = [f"<span><b>{st['started']}/{st['courses']}</b> cours commencé(s)</span>"]
+  if st["flashcards"]:
+    chips.append(f"<span><b>{st['known']}/{st['flashcards']}</b> flashcards maîtrisées</span>")
+  if st["quiz_avg"] is not None:
+    chips.append(f"<span>Quiz : <b>{st['quiz_avg']} %</b> de moyenne</span>")
+  if st["oral_avg"] is not None:
+    chips.append(f"<span>Colles orales : <b>{st['oral_avg']:.1f}/10</b></span>")
+  chips = f"<div class='info-chips pv-chips'>{''.join(chips)}</div>"
+  level1 = (f"<section class='pv-l pv-l1'><div class='progress-hero gp-hero pv-to-2' role='button' tabindex='0' title='Voir la progression de chaque cours'>"
+            f"<div class='progress-ring' style='--progress:{pct}%;'><span class='cu'>{pct}%</span></div>"
+            f"<div class='gp-copy'><div class='progress-title'>Progression globale</div>"
+            f"<div class='progress-sub'>Moyenne de vos {st['courses']} cours. Chaque cours compte trois activités : flashcards, quiz et colle orale.</div>"
+            f"<span class='gp-hint'>Voir la progression par cours →</span></div><div class='gp-ms'>{mascot_svg(gp_mood)}</div></div>"
+            f"{chips}</section>")
+  meta = _pv_course_meta()
+  rows, details = [], []
+  for name, data in documents_db.items():
+    k = _pv_key(name)
+    cs = _course_stats(name)
+    title = data.get("title") or os.path.splitext(name)[0]
+    active = " gp-active" if name == active_doc else ""
+    rows.append(f"<div class='gp-course pv-to-3 pv-k-{k}{active}' role='button' tabindex='0' title='Voir le détail complet de ce cours'>"
+                f"<span class='gp-cname'>{_escape_html(title)}<small>{_escape_html(meta.get(name, ''))} · {cs['started']}/3 activités</small></span>"
+                f"<div class='act-bar'><i style='width:{cs['percent']}%'></i></div><b>{cs['percent']}%</b><span class='pv-chev'>›</span></div>")
+    details.append(f"<section class='pv-l pv-l3 pv-k-{k}'><button type='button' class='pv-back pv-to-2'>← Tous les cours</button>"
+                   f"{_course_detail_html(name, active_doc)}</section>")
+  level2 = (f"<section class='pv-l pv-l2'><button type='button' class='pv-back pv-to-1'>← Vue globale</button>"
+            f"<div class='gp-courses'><span class='eyebrow'>PROGRESSION PAR COURS · {pct}% en moyenne</span>{''.join(rows)}"
+            f"<small class='pv-note'>Touchez un cours pour voir le détail de chaque activité.</small></div></section>")
+  return f"<div class='pv'>{level1}{level2}{''.join(details)}</div>"
+
+
+FR_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+
+
+def progress_detail_html(active_doc=None):
+  if not documents_db:
+    return """<div class='progress-empty'><b>Aucune progression à afficher.</b><br>Importez un cours puis utilisez les flashcards ou terminez un quiz pour commencer à construire votre progression.</div>"""
+  if not active_doc or active_doc not in documents_db:
+    active_doc = next(iter(documents_db))
+  return _course_detail_html(active_doc, active_doc)
 
 # ---- espace de travail de l'utilisateur : modules (espace semestriel), réglages du plan, journal des séances ----
 SEMESTERS = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10"]
@@ -2102,9 +2096,15 @@ def _time_html(item):
   label = _escape_html(item.get("t") or "")
   if not label and not item.get("ts"):
     return ""
-  # le filtre HTML du chat retire les attributs data-* : l'horodatage passe par une classe (ts-AAAAMMJJTHHMMSS)
-  stamp = re.sub(r"[^0-9T]", "", str(item.get("ts") or ""))[:15]
-  ts = f" ts-{stamp}" if len(stamp) == 15 else ""
+  # Le filtre HTML du chat retire les attributs data-* : l'horodatage passe par une classe.
+  # On transmet l'instant absolu (secondes depuis 1970, ts-e…) : le navigateur calcule l'écart avec sa propre
+  # horloge, quel que soit le fuseau du serveur (Colab est en UTC). Une date sans fuseau, lue par le navigateur
+  # comme une heure locale, donnait un décalage constant (« il y a 1 h » dès l'envoi).
+  ts = ""
+  try:
+    ts = f" ts-e{int(datetime.fromisoformat(str(item.get('ts'))).timestamp())}" if item.get("ts") else ""
+  except (TypeError, ValueError):
+    ts = ""
   timing = item.get("timing") or {}
   trace = item.get("trace") or {}
   bits = []
@@ -2321,7 +2321,7 @@ def _ui_chat_user_message(message_utilisateur, history, doc_selectionne):
     return "", history, ""
 
   historique = documents_db[doc_selectionne]["history"]
-  stamp = datetime.now()
+  stamp = datetime.now().astimezone()                # horodatage avec fuseau : instant non ambigu
   now, ts = stamp.strftime("%H:%M"), stamp.isoformat(timespec="seconds")
   historique.append({"role": "user", "content": message_str, "t": now, "ts": ts})
   historique.append({"role": "assistant", "content": "⏳ Génération…", "t": now, "ts": ts})
@@ -2782,7 +2782,7 @@ def dashboard_html(active_doc=None):
          ["Épinglez une réponse de l'assistant depuis le chat.", "Retrouvez-la ici, rangée par cours.", "Relisez-la ou écoutez-la avant l'examen."],
          "C'est votre fiche de révision personnelle, écrite avec vos propres questions.", "Ouvrir À revoir"),
         ("progress", "📈", "Progression", "Un état clair : flashcards, quiz et colle orale, cours par cours.",
-         ["Consultez la vue globale, puis le détail du cours choisi.", "Chaque pourcentage précise sur quoi il porte (cartes maîtrisées, quiz terminés…).",
+         ["Touchez la vue globale pour voir chaque cours, puis un cours pour son détail complet.", "Chaque pourcentage précise sur quoi il porte (cartes maîtrisées, quiz terminés…).",
           "Repérez les notions à renforcer."],
          "La progression d'un cours est la moyenne de ses trois activités.", "Voir ma progression"),
         ("history", "🕑", "Historique", "Votre journal de révision et la carte de vos lacunes.",
@@ -6825,49 +6825,25 @@ html:root:root:root:root body.ak-narrow.in-app #topbar > .form:has(#doc-select),
 html:root:root:root:root body.m-mode.in-app #topbar > .form:has(#doc-select), html:root:root:root:root body.m-mode.in-app #topbar > #doc-select { order:-1;flex:1 1 100%!important;margin:0 0 .5rem 0!important; }
 html:root:root:root:root body.m-mode.in-app #topbar > #topbar-title { flex:1 1 auto!important; }
 html:root:root:root:root body.m-mode.in-app #topbar > #topbar-title::after { display:none; }
-/* ===== Progression : vue d'ensemble cliquable + détail par cours en carrousel ===== */
-.gp-open { cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease; }
-.gp-open:hover, .gp-open:focus-visible { transform:translateY(-3px);box-shadow:0 18px 40px rgba(0,0,0,.25);outline:none; }
+/* ===== Progression : trois niveaux (vue globale → progression par cours → détail complet d'un cours) ===== */
+.pv .pv-l2, .pv .pv-l3 { display:none; }
+.pv.lv-2 .pv-l1, .pv.lv-3 .pv-l1, .pv.lv-3 .pv-l2 { display:none; }
+.pv.lv-2 .pv-l2, .pv.lv-3 .pv-l3.on { display:block;animation:akfade .2s ease both; }
+.pv .pv-l > * + * { margin-top:.8rem; }
+.pv-to-2, .pv-to-3 { cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,background .2s ease; }
+.pv .gp-hero.pv-to-2:hover, .pv .gp-hero.pv-to-2:focus-visible { transform:translateY(-3px);box-shadow:0 18px 40px rgba(0,0,0,.18);outline:none; }
 .gp-hint { display:inline-flex;margin-top:.5rem;font-size:.8rem;font-weight:700;color:var(--ak-text);opacity:.75; }
-.gp-open:hover .gp-hint { opacity:1; }
-#app-view .gp-modal { display:none; }
-body > .gp-modal { position:fixed;inset:0;z-index:700;display:flex;align-items:center;justify-content:center;overflow:hidden;
-  background:radial-gradient(40rem circle at 30% 20%, rgba(46,163,131,.22), transparent 60%), radial-gradient(36rem circle at 75% 30%, rgba(224,164,58,.18), transparent 60%), rgba(12,14,20,.82);
-  backdrop-filter:blur(10px);animation:akfade .2s ease both; }
-body > .gp-modal .gp-stage { position:relative;width:min(22rem,78vw);height:min(36rem,82vh); }
-body > .gp-modal .gp-card { position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:1.4rem 1.4rem 0;border-radius:2rem;
-  background:#1b1c22;border:1px solid rgba(255,255,255,.08);box-shadow:0 30px 70px rgba(0,0,0,.45);color:#f2f3f7;overflow:hidden;
-  transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s ease,filter .45s ease;opacity:0;pointer-events:none;transform:scale(.7); }
-body > .gp-modal .gp-card.pos0 { opacity:1;transform:none;pointer-events:auto;z-index:3; }
-body > .gp-modal .gp-card.posL { opacity:.55;transform:translateX(-78%) scale(.84);filter:blur(3px);z-index:2; }
-body > .gp-modal .gp-card.posR { opacity:.55;transform:translateX(78%) scale(.84);filter:blur(3px);z-index:2; }
-.gp-glow { position:absolute;inset:-30% -20% auto;height:70%;background:radial-gradient(closest-side, var(--c), transparent);opacity:.35;pointer-events:none; }
-.gp-date { position:relative;align-self:flex-start;font-size:.9rem;color:#c9cbd4; }
-body > .gp-modal .gp-card h3 { position:relative;margin:1rem 0 .2rem;font-size:clamp(1.2rem,4vw,1.55rem);font-weight:800;text-align:center;color:#fff; }
-.gp-sub { position:relative;font-size:.9rem;font-weight:600;color:#b9bcc8; }
-.gp-ringwrap { position:relative;width:min(11rem,52vw);aspect-ratio:1;margin:1rem 0 .6rem;display:flex;align-items:center;justify-content:center; }
-.gp-ring { position:absolute;inset:0;width:100%;height:100%; }
-.gp-ring circle { fill:none;stroke-width:14; } .gp-track-c { stroke:#26304a; }
-.gp-val { stroke-linecap:round;transition:stroke-dasharray .8s ease; }
-.gp-pct { position:relative;font-size:clamp(1.8rem,7vw,2.4rem);font-weight:800;color:#fff; }
-.gp-bars { position:relative;width:100%;display:grid;gap:.45rem;margin-bottom:auto; }
-.gp-bar { display:grid;grid-template-columns:5.5rem 1fr 2.6rem;align-items:center;gap:.5rem;font-size:.78rem;color:#c9cbd4; }
-.gp-bar > div { height:.4rem;border-radius:99px;background:#2a2c36;overflow:hidden; } .gp-bar i { display:block;height:100%;border-radius:99px; }
-.gp-bar em { font-style:normal;text-align:right;color:#fff;font-weight:700; }
-body > .gp-modal .gp-card .gp-foot { position:relative;width:calc(100% + 2.8rem);margin-top:1rem;padding:.9rem 1.4rem;border-top:1px solid rgba(255,255,255,.08);
-  display:flex;align-items:center;justify-content:space-between;gap:.5rem; }
-.gp-dots { display:flex; } .gp-dot { width:1.9rem;height:1.9rem;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-left:-.35rem;
-  background:#2a2c36;border:2px solid #1b1c22;color:#7d8090;font-size:.8rem; } .gp-dot:first-child { margin-left:0; }
-.gp-dot.on { background:var(--c);color:#fff; } .gp-dot .ak-ico svg { width:.9rem;height:.9rem; }
-.gp-chip { padding:.35rem .9rem;border-radius:99px;background:#2a2c36;color:#e6e7ec;font-size:.8rem;font-weight:600;white-space:nowrap; }
-body > .gp-modal .gp-nav { position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:3.6rem;height:3.6rem;border-radius:50%;border:1px solid rgba(255,255,255,.25);
-  background:rgba(255,255,255,.16);backdrop-filter:blur(8px);color:#fff;font-size:2rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s,transform .15s; }
-body > .gp-modal .gp-nav:hover { background:rgba(255,255,255,.28); }
-body > .gp-modal .gp-prev { left:max(1rem, calc(50% - min(22rem,78vw)/2 - 4.6rem)); }
-body > .gp-modal .gp-next { right:max(1rem, calc(50% - min(22rem,78vw)/2 - 4.6rem)); }
-body > .gp-modal .gp-close { position:absolute;top:1rem;right:1rem;z-index:6;width:2.6rem;height:2.6rem;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font-size:1rem;cursor:pointer; }
-.gp-pager { position:absolute;bottom:max(1rem,3vh);left:50%;transform:translateX(-50%);display:flex;gap:.4rem;z-index:5; }
-.gp-pager i { width:.5rem;height:.5rem;border-radius:99px;background:rgba(255,255,255,.3);transition:width .2s,background .2s; } .gp-pager i.on { width:1.4rem;background:#fff; }
+.pv-to-2:hover .gp-hint { opacity:1; }
+.pv-back { display:inline-flex;align-items:center;gap:.3rem;padding:.4rem .9rem;border-radius:99px;border:1px solid var(--ak-line);
+  background:var(--ak-card);color:var(--ak-text);font-weight:600;font-size:.85rem;cursor:pointer; }
+.pv-back:hover, .pv-back:focus-visible { background:var(--ak-soft);outline:none; }
+.pv .gp-course { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 3.2rem 1rem; }
+.pv .gp-course .gp-cname small { display:block;font-weight:400;font-size:.75rem;color:var(--ak-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.pv .gp-course:focus-visible { outline:2px solid #8e6cf4;outline-offset:1px; }
+.pv-chev { color:var(--ak-muted);font-size:1.2rem;text-align:right; }
+.pv-note { display:block;color:var(--ak-muted);font-size:.8rem;padding:.2rem .6rem; }
+.pv-eyebrow { display:block;margin:1rem 0 .4rem; }
+@media (max-width: 640px) { .pv .gp-course { grid-template-columns:minmax(0,1fr) 3rem 1rem; } .pv .gp-course .act-bar { grid-column:1 / -1;grid-row:2; } }
 
 /* ===== Champs de texte : bords neutres (plus de bleu) ===== */
 html:root:root:root:root body input[type="text"], html:root:root:root:root body input[type="password"], html:root:root:root:root body input[type="email"], html:root:root:root:root body input[type="number"], html:root:root:root:root body input[type="date"], html:root:root:root:root body textarea, html:root:root:root:root body select,
@@ -6891,11 +6867,6 @@ html:root:root:root:root body .ak-datepick { border-color:var(--ak-field-border)
 html:root:root:root:root body.akori-dark #login-wrap .auth-card .input-container, html:root:root:root:root body.akori-dark #login-wrap .auth-card .wrap, html:root:root:root:root body #login-wrap .auth-card .input-container { background:transparent!important;border-color:transparent!important;box-shadow:none!important; }
 
 /* ===== Progression : couleurs alignées sur l'application (bleu → violet, cartes sombres de l'app) ===== */
-body > .gp-modal { background:radial-gradient(40rem circle at 30% 20%, rgba(79,109,245,.22), transparent 60%), radial-gradient(36rem circle at 75% 30%, rgba(142,108,244,.18), transparent 60%), rgba(10,14,24,.84)!important; }
-body > .gp-modal .gp-card { background:#161e30!important;border-color:#27324a!important; }
-.gp-track-c { stroke:#27324a!important; } .gp-bar > div, .gp-dot, .gp-chip { background:#1f2a42!important; } .gp-dot { border-color:#161e30!important; }
-.gp-bar i { background:linear-gradient(90deg,#4f6df5,#8e6cf4)!important; }
-.gp-date, .gp-bar, .gp-sub { color:#9aa6bf!important; }
 html:root:root:root:root body .global-progress-ring { background:conic-gradient(#4f6df5 var(--progress,0%), var(--ak-soft) 0)!important; }
 html:root:root:root:root body .progress-ring { background:conic-gradient(#4f6df5 var(--progress,0%), var(--ak-soft) 0)!important;flex:none!important;aspect-ratio:1; }
 html:root:root:root:root body .global-metrics { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
@@ -7137,26 +7108,6 @@ body > .gc-modal .gc-close:hover { transform:rotate(90deg); }
 .gc-mbody li:nth-child(2) { animation-delay:.06s; } .gc-mbody li:nth-child(3) { animation-delay:.12s; }
 .gc-mbody .gc-tip { margin:.6rem 0 .9rem; } .gc-mbody .ak-go { animation:gcpop .35s ease .18s both; }
 
-/* ===== Progression détaillée (carrousel) : couleurs du thème choisi ===== */
-html:root:root:root:root body > .gp-modal { background:radial-gradient(40rem circle at 30% 20%, rgba(79,109,245,.16), transparent 60%),
-  radial-gradient(36rem circle at 75% 30%, rgba(142,108,244,.13), transparent 60%), color-mix(in srgb, var(--ak-bg) 82%, transparent)!important; }
-html:root:root:root:root body > .gp-modal .gp-card { background:var(--ak-card)!important;border-color:var(--ak-line)!important;color:var(--ak-text)!important;
-  box-shadow:0 30px 70px color-mix(in srgb, var(--ak-text) 18%, transparent)!important; }
-html:root:root:root:root body > .gp-modal .gp-card h3, html:root:root:root:root body > .gp-modal .gp-pct, html:root:root:root:root body > .gp-modal .gp-bar em { color:var(--ak-text)!important; }
-html:root:root:root:root body > .gp-modal .gp-date, html:root:root:root:root body > .gp-modal .gp-sub, html:root:root:root:root body > .gp-modal .gp-bar { color:var(--ak-muted)!important; }
-html:root:root:root:root body > .gp-modal .gp-glow { opacity:.22; }
-html:root:root:root:root body > .gp-modal .gp-track-c { stroke:var(--ak-soft)!important; }
-html:root:root:root:root body > .gp-modal .gp-bar > div, html:root:root:root:root body > .gp-modal .gp-chip { background:var(--ak-soft)!important; }
-html:root:root:root:root body > .gp-modal .gp-chip { color:var(--ak-text)!important; }
-html:root:root:root:root body > .gp-modal .gp-dot { background:var(--ak-soft)!important;border-color:var(--ak-card)!important;color:var(--ak-muted)!important; }
-html:root:root:root:root body > .gp-modal .gp-dot.on { background:var(--c)!important;color:#fff!important; }
-html:root:root:root:root body > .gp-modal .gp-card .gp-foot { border-top-color:var(--ak-line)!important; }
-html:root:root:root:root body > .gp-modal .gp-nav, html:root:root:root:root body > .gp-modal .gp-close { background:var(--ak-card)!important;border-color:var(--ak-line)!important;color:var(--ak-text)!important;
-  box-shadow:0 8px 22px color-mix(in srgb, var(--ak-text) 14%, transparent); }
-html:root:root:root:root body > .gp-modal .gp-nav:hover, html:root:root:root:root body > .gp-modal .gp-close:hover { background:var(--ak-soft)!important; }
-html:root:root:root:root body > .gp-modal .gp-pager i { background:color-mix(in srgb, var(--ak-text) 25%, transparent)!important; }
-html:root:root:root:root body > .gp-modal .gp-pager i.on { background:#4f6df5!important; }
-
 /* ===== Assistant : conversation encadrée, centrée et sans boutons parasites ===== */
 html:root:root:root:root body #assistant-chatbot .top-panel, html:root:root:root:root body #assistant-chatbot .message-buttons,
 html:root:root:root:root body #assistant-chatbot .message-buttons-left, html:root:root:root:root body #assistant-chatbot .message-buttons-right { display:none!important; }
@@ -7340,7 +7291,7 @@ I18N_SRC = r"""
   const I18N = [["NAVIGATION", "NAVIGATION"], ["Accueil", "Home"], ["Mes dossiers", "My folders"], ["Réviser", "Revise"], ["Flashcards", "Flashcards"], ["Quiz / QCM", "Quiz / MCQ"], ["Résumé", "Summary"], ["Assistant IA", "AI Assistant"], ["Progression", "Progress"], ["À revoir", "To review"], ["Historique", "History"], ["Paramètres", "Settings"], ["Administration", "Administration"], ["Déconnexion", "Log out"], ["Administrateur", "Administrator"], ["Utilisateur", "User"], ["AKORI · Espace de révision", "AKORI · Revision space"], ["Cours actif", "Active course"], ["Bonjour 👋", "Hello 👋"], ["Que révisez-vous aujourd'hui ?", "What are you revising today?"], ["AKORI transforme vos cours PDF en un espace de révision intelligent : résumé, flashcards roulette, quiz et assistant RAG.", "AKORI turns your PDF courses into a smart revision space: summary, roulette flashcards, quiz and RAG assistant."], ["💡 Guide de révision AKORI & mode roulette flashcards", "💡 AKORI revision guide & flashcards roulette mode"], ["1. Chargez vos dossiers", "1. Load your folders"], ["Glissez vos PDF dans Mes dossiers pour activer l'indexation FAISS.", "Drop your PDFs in My folders to enable FAISS indexing."], ["2. Lancement roulette", "2. Start the roulette"], ["Générez au moins 7 flashcards. Les questions défilent automatiquement en boucle.", "Generate at least 7 flashcards. Questions scroll automatically in a loop."], ["3. Clic & réponse effacée", "3. Click & answer hidden"], ["Cliquez sur la carte pour stopper/relancer. La réponse s'efface à chaque relance.", "Click the card to stop/restart. The answer is hidden at each restart."], ["Cours importés", "Imported courses"], ["Fragments indexés", "Indexed fragments"], ["Échanges du cours", "Course exchanges"], ["Recherche active", "Search active"], ["Réviser un cours en un clic", "Revise a course in one click"], ["Générez les outils principaux à partir du cours actif.", "Generate the main tools from the active course."], ["Résumé · Flashcards · Quiz / QCM · Assistant IA", "Summary · Flashcards · Quiz / MCQ · AI Assistant"], ["Mes cours", "My courses"], ["Vos supports de révision indexés localement.", "Your revision materials indexed locally."], ["Aucun cours sélectionné", "No course selected"], ["Commencer la révision →", "Start revising →"], ["Tous vos supports PDF sont centralisés ici. Dès qu'un document est sélectionné, AKORI extrait son contenu et construit automatiquement son index.", "All your PDF materials are gathered here. As soon as a document is selected, AKORI extracts its content and builds its index automatically."], ["＋\nAjouter un document", "＋\nAdd a document"], ["Sélectionnez un PDF : extraction et indexation automatiques.", "Select a PDF: automatic extraction and indexing."], ["Indexé", "Indexed"], ["Sélectionnez un cours pour afficher son espace de révision.", "Select a course to display its revision space."], ["Date inconnue", "Unknown date"], ["Général", "General"], ["📁 Aucun document pour le moment.", "📁 No document yet."], ["Ajoutez votre premier PDF pour commencer.", "Add your first PDF to get started."], ["📚 Aucun cours pour le moment.", "📚 No course yet."], ["Importez votre premier PDF dans 'Mes dossiers' pour commencer.", "Import your first PDF in 'My folders' to get started."], ["Aucun document chargé.", "No document loaded."], ["Réviser ce cours", "Revise this course"], ["Une vue centrale pour accéder rapidement au résumé, aux flashcards, au quiz et à l'assistant.", "A central view to quickly reach the summary, flashcards, quiz and assistant."], ["Flashcards — Mode Roulette", "Flashcards — Roulette mode"], ["✦ Générer les flashcards", "✦ Generate flashcards"], ["🔄 Régénérer (7 minimum)", "🔄 Regenerate (7 minimum)"], ["Afficher la réponse", "Show the answer"], ["✓ Je savais", "✓ I knew it"], ["↻ À revoir", "↻ To review"], ["Aucune flashcard générée.", "No flashcards generated."], ["Choisissez un cours puis cliquez sur « Générer les flashcards ».", "Choose a course then click “Generate flashcards”."], ["SESSION TERMINÉE", "SESSION COMPLETED"], ["Maîtrise", "Mastery"], ["Maîtrisées", "Mastered"], ["Cliquez sur « 🔄 Régénérer (7 minimum) » pour obtenir une nouvelle série.", "Click “🔄 Regenerate (7 minimum)” to get a new set."], ["Quiz d'évaluation", "Evaluation quiz"], ["Cliquez sur une réponse, validez, puis passez à la question suivante.", "Click an answer, validate, then go to the next question."], ["✦ Générer le quiz", "✦ Generate the quiz"], ["🔁 Rejouer", "🔁 Replay"], ["Valider la réponse", "Validate the answer"], ["Question suivante →", "Next question →"], ["Voir le résultat 🎯", "See the result 🎯"], ["Choisissez votre réponse", "Choose your answer"], ["Aucun quiz généré.", "No quiz generated."], ["Choisissez un cours puis cliquez sur « Générer le quiz ».", "Choose a course then click “Generate the quiz”."], ["QUIZ TERMINÉ", "QUIZ COMPLETED"], ["Votre résultat a été enregistré dans la progression de ce cours.", "Your result has been saved in this course's progress."], ["🏆 Sans faute, bravo !", "🏆 Perfect score, well done!"], ["✅ Bonne réponse !", "✅ Correct answer!"], ["❌ Réponse incorrecte", "❌ Incorrect answer"], ["Explication :", "Explanation:"], ["Résumé du cours", "Course summary"], ["Générer le résumé", "Generate the summary"], ["Sélectionnez un cours puis lancez la génération.", "Select a course then start the generation."], ["Assistant AKORI", "AKORI Assistant"], ["Posez une question sur le cours actif. Le moteur récupère d'abord les passages pertinents avec FAISS, puis Gemini génère la réponse à partir du contexte récupéré.", "Ask a question about the active course. The engine first retrieves the relevant passages with FAISS, then Gemini generates the answer from the retrieved context."], ["Envoyer", "Send"], ["Posez une question sur le cours…", "Ask a question about the course…"], ["Ma progression", "My progress"], ["Commencez par la vue globale, puis consultez le détail du cours sélectionné.", "Start with the global view, then check the details of the selected course."], ["Détail du cours sélectionné", "Selected course details"], ["Votre progression commencera ici.", "Your progress will start here."], ["Importez un cours pour créer votre premier suivi. Tant qu'aucun cours n'est chargé, la progression reste à 0 %.", "Import a course to create your first tracking. As long as no course is loaded, progress stays at 0%."], ["Aucune progression à afficher.", "No progress to display."], ["Importez un cours puis utilisez les flashcards ou terminez un quiz pour commencer à construire votre progression.", "Import a course then use the flashcards or finish a quiz to start building your progress."], ["VUE D'ENSEMBLE", "OVERVIEW"], ["Progression globale", "Global progress"], ["Synthèse de tous vos cours réellement importés et de vos interactions de révision.", "Summary of all your imported courses and your revision interactions."], ["Cours suivis", "Tracked courses"], ["Cours commencés", "Started courses"], ["Flashcards maîtrisées", "Mastered flashcards"], ["Moyenne des quiz", "Quiz average"], ["Progression par cours", "Progress by course"], ["Le détail pédagogique reste lié au cours sélectionné : points forts, points faibles, flashcards et résultats des quiz.", "The detailed breakdown stays linked to the selected course: strengths, weaknesses, flashcards and quiz results."], ["Calculée uniquement à partir des interactions enregistrées sur ce cours.", "Computed only from the interactions recorded on this course."], ["Quiz terminés", "Completed quizzes"], ["✦ Points forts", "✦ Strengths"], ["↗ Points faibles", "↗ Weaknesses"], ["Pas encore assez de réponses de quiz pour identifier un point fort.", "Not enough quiz answers yet to identify a strength."], ["Pas encore assez de réponses de quiz pour identifier un point faible.", "Not enough quiz answers yet to identify a weakness."], ["Aucun point fort clairement établi pour le moment.", "No clear strength established yet."], ["Aucun point faible clairement établi pour le moment.", "No clear weakness established yet."], ["Cette section regroupera les flashcards marquées « À revoir » et les erreurs de quiz.", "This section will gather the flashcards marked “To review” and the quiz mistakes."], ["📌 Votre file « À revoir » apparaîtra ici après les interactions.", "📌 Your “To review” queue will appear here after some interactions."], ["Historique du cours actif", "Active course history"], ["Aucun historique pour le moment.", "No history yet."], ["Aucune conversation enregistrée.", "No conversation recorded."], ["Vous", "You"], ["Personnalisez AKORI. Vos choix sont mémorisés dans ce navigateur.", "Customize AKORI. Your choices are saved in this browser."], ["Mode sombre", "Dark mode"], ["Basculez entre le thème clair et le thème sombre d'un seul clic.", "Switch between the light and dark theme with one click."], ["Langue", "Language"], ["Langue de l'interface et des réponses générées par l'IA.", "Language of the interface and of the generated summaries, flashcards and quizzes. In the chat, AKORI answers in the language you write in."], ["Connexion", "Sign in"], ["Créer un compte", "Create an account"], ["Nom d'utilisateur", "Username"], ["Mot de passe", "Password"], ["Confirmer le mot de passe", "Confirm the password"], ["Rester connecté", "Stay signed in"], ["Se connecter", "Sign in"], ["Créer mon compte", "Create my account"], ["Bienvenue sur AKORI", "Welcome to AKORI"], ["Connectez-vous pour retrouver vos cours, flashcards, quiz et historiques archivés.", "Sign in to find your archived courses, flashcards, quizzes and history."], ["Vos données sont enregistrées dans votre compte et restent disponibles à chaque connexion.", "Your data is saved in your account and available every time you sign in."], ["⚠️ Nom d'utilisateur invalide (3 à 32 caractères : lettres, chiffres, . _ -).", "⚠️ Invalid username (3 to 32 characters: letters, digits, . _ -)."], ["⚠️ Mot de passe trop court (6 caractères minimum).", "⚠️ Password too short (6 characters minimum)."], ["⚠️ Ce nom d'utilisateur existe déjà.", "⚠️ This username already exists."], ["✅ Compte créé.", "✅ Account created."], ["⚠️ Identifiants incorrects.", "⚠️ Incorrect username or password."], ["⛔ Ce compte est désactivé. Contactez l'administrateur.", "⛔ This account is disabled. Contact the administrator."], ["⏳ Trop de tentatives. Réessayez dans une minute.", "⏳ Too many attempts. Try again in a minute."], ["⚠️ Les mots de passe ne correspondent pas.", "⚠️ The passwords do not match."], ["✅ Vous êtes déconnecté.", "✅ You are signed out."], ["Connexion requise.", "Sign-in required."], ["⏳ Analyse du PDF… extraction, découpage et indexation en cours.", "⏳ Analyzing the PDF… extraction, splitting and indexing in progress."], ["⏳ Extraction du texte…", "⏳ Extracting the text…"], ["⏳ Enregistrement…", "⏳ Saving…"], ["⚠️ Aucun fichier sélectionné.", "⚠️ No file selected."], ["⚠️ Aucun texte exploitable dans ce PDF (document scanné ?).", "⚠️ No usable text in this PDF (scanned document?)."], ["⚠️ Veuillez d'abord sélectionner un cours.", "⚠️ Please select a course first."], ["⏳ Génération…", "⏳ Generating…"], ["⚠️ Le titre du document est indisponible.", "⚠️ The document title is unavailable."], ["⚠️ Aucune information pertinente n'a pu être extraite du document.", "⚠️ No relevant information could be extracted from the document."], ["Gemini est très sollicité en ce moment. Réessayez dans une dizaine de secondes.", "Gemini is very busy right now. Try again in about ten seconds."], ["Quota ou limite temporaire Gemini atteinte. Attendez un peu avant de relancer la génération.", "Gemini quota or temporary limit reached. Wait a little before generating again."], ["⚠️ Gemini est temporairement indisponible. Réessayez dans quelques secondes.", "⚠️ Gemini is temporarily unavailable. Try again in a few seconds."], ["⚠️ La limite temporaire de Gemini a été atteinte. Attendez un peu puis réessayez.", "⚠️ Gemini's temporary limit was reached. Wait a little then try again."], ["⚠️ Impossible de générer les flashcards à partir du contexte.", "⚠️ Unable to generate flashcards from the context."], ["⚠️ Impossible de générer le quiz.", "⚠️ Unable to generate the quiz."], ["⚠️ Sélectionnez d'abord un cours.", "⚠️ Select a course first."], ["⚠️ Aucun document sélectionné.", "⚠️ No document selected."], ["❌ Document vide.", "❌ Empty document."], ["❌ Le modèle n'a renvoyé aucune flashcard valide.", "❌ The model returned no valid flashcard."], ["⏳ Génération des flashcards…", "⏳ Generating flashcards…"], ["⏳ Génération du quiz…", "⏳ Generating the quiz…"], ["⏳ Génération du résumé…", "⏳ Generating the summary…"], ["🔁 Quiz relancé.", "🔁 Quiz restarted."], ["⚠️ Générez d'abord un quiz.", "⚠️ Generate a quiz first."], ["ℹ️ Réponse déjà validée : passez à la suite.", "ℹ️ Answer already validated: move on."], ["⚠️ Sélectionnez une réponse avant de valider.", "⚠️ Select an answer before validating."], ["✅ Bonne réponse.", "✅ Correct answer."], ["❌ Réponse incorrecte. Consultez l'explication.", "❌ Incorrect answer. Check the explanation."], ["⚠️ Validez d'abord cette réponse.", "⚠️ Validate this answer first."], ["Console d'administration", "Administration console"], ["Suivi, maintenance et gestion des comptes AKORI", "Monitoring, maintenance and account management for AKORI"], ["← Retour à l'application", "← Back to the app"], ["↻ Actualiser", "↻ Refresh"], ["Utilisateurs", "Users"], ["Activité", "Activity"], ["Maintenance", "Maintenance"], ["Nouveau mot de passe", "New password"], ["Activer / Désactiver", "Enable / Disable"], ["Réinitialiser le mot de passe", "Reset the password"], ["Promouvoir / Rétrograder", "Promote / Demote"], ["Supprimer le compte", "Delete the account"], ["Je confirme la suppression définitive du compte et de ses données", "I confirm the permanent deletion of the account and its data"], ["Sauvegarde complète (ZIP)", "Full backup (ZIP)"], ["Recharger les index", "Reload the indexes"], ["Purger les connexions expirées", "Purge expired sign-ins"], ["Alléger le journal", "Trim the log"], ["Sauvegarde", "Backup"], ["Comptes", "Accounts"], ["Actifs (24 h)", "Active (24 h)"], ["Stockage utilisé", "Storage used"], ["Requêtes IA", "AI requests"], ["Jetons estimés", "Estimated tokens"], ["Erreurs (24 h)", "Errors (24 h)"], ["Sessions en ligne", "Online sessions"], ["Modèle principal", "Main model"], ["Modèles de secours", "Fallback models"], ["Clé API Gemini", "Gemini API key"], ["Disponibilité", "Uptime"], ["Dossier de données", "Data folder"], ["Taille PDF maximale", "Maximum PDF size"], ["✅ configurée", "✅ configured"], ["⛔ Accès réservé à l'administrateur.", "⛔ Reserved for the administrator."], ["⚠️ Sélectionnez un utilisateur.", "⚠️ Select a user."], ["⚠️ Vous ne pouvez pas désactiver votre propre compte.", "⚠️ You cannot disable your own account."], ["⚠️ Vous ne pouvez pas supprimer votre propre compte.", "⚠️ You cannot delete your own account."], ["⚠️ Il doit rester au moins un administrateur.", "⚠️ At least one administrator must remain."], ["⚠️ Cochez la confirmation pour supprimer définitivement ce compte et ses données.", "⚠️ Tick the confirmation to permanently delete this account and its data."], ["Rôle", "Role"], ["Statut", "Status"], ["Créé le", "Created on"], ["Dernière connexion", "Last sign-in"], ["Connexions", "Sign-ins"], ["Cours", "Courses"], ["Échanges", "Exchanges"], ["Quiz", "Quizzes"], ["Stockage", "Storage"], ["Actif", "Active"], ["Désactivé", "Disabled"], ["Date", "Date"], ["Événement", "Event"], ["Détail", "Detail"], ["⚠️ Session expirée : rechargez la page pour vous reconnecter.", "⚠️ Session expired: reload the page to sign in again."], ["Gemini met trop de temps à répondre. Réessayez dans un instant.", "Gemini is taking too long to answer. Try again in a moment."], ["Content de te revoir", "Good to see you again"], ["Connecte-toi pour accéder à tes cours", "Sign in to access your courses"], ["Email", "Email"], ["Mot de passe oublié ?", "Forgot your password?"], ["Pas encore de compte ?", "No account yet?"], ["Crée ton compte", "Create your account"], ["Gratuit, sans carte bancaire", "Free, no credit card"], ["Déjà un compte ?", "Already have an account?"], ["ton@email.com", "you@email.com"], ["8 caractères minimum", "8 characters minimum"], ["Comment tu t'appelles ?", "What's your name?"], ["Et quel est ton niveau scolaire ?", "And what's your school level?"], ["Prénom", "First name"], ["Ton prénom", "Your first name"], ["Niveau", "Level"], ["Objectif", "Goal"], ["🏫 Collège\nDe la 6ème à la 3ème", "🏫 Middle school\nGrades 6 to 9"], ["🎓 Lycée\nSeconde, Première, Terminale", "🎓 High school\nYears 10 to 12"], ["🎯 Études supérieures\nUniversité, Prépa, BTS...", "🎯 Higher education\nUniversity, prep school, vocational..."], ["📚 Réviser mes cours\nRelire, comprendre et mémoriser régulièrement", "📚 Revise my courses\nReread, understand and memorize regularly"], ["📝 Préparer un examen\nFlashcards et quiz avant le jour J", "📝 Prepare for an exam\nFlashcards and quizzes before the big day"], ["🧠 Mieux comprendre un chapitre\nPoser mes questions directement au cours", "🧠 Understand a chapter better\nAsk my questions directly to the course"], ["Continuer", "Continue"], ["Retour", "Back"], ["Accéder à AKORI", "Open AKORI"], ["Que veux-tu faire avec AKORI ?", "What do you want to do with AKORI?"], ["Choisis ton objectif principal", "Choose your main goal"], ["Dans quelle langue veux-tu travailler ?", "Which language do you want to work in?"], ["Tu pourras la changer à tout moment dans les paramètres", "You can change it at any time in the settings"], ["Ton espace est prêt. Importe ton premier cours en PDF et laisse AKORI générer tes flashcards, quiz et résumés.", "Your space is ready. Import your first course as a PDF and let AKORI generate your flashcards, quizzes and summaries."], ["⚠️ Adresse e-mail invalide.", "⚠️ Invalid email address."], ["⚠️ Un compte existe déjà avec cet e-mail.", "⚠️ An account already exists with this email."], ["⚠️ Entre ton prénom et choisis ton niveau.", "⚠️ Enter your first name and choose your level."], ["⚠️ Choisis ton objectif principal.", "⚠️ Choose your main goal."], ["⚠️ Ton prénom est trop long (40 caractères maximum).", "⚠️ Your first name is too long (40 characters maximum)."], ["ℹ️ Pour réinitialiser ton mot de passe, contacte l'administrateur d'AKORI.", "ℹ️ To reset your password, contact the AKORI administrator."], ["Stockage", "Storage"], ["✅ Google Drive", "✅ Google Drive"], ["⚠️ Temporaire (non sauvegardé)", "⚠️ Temporary (not backed up)"], ["⏳ Mise à jour de l'index du cours (une seule fois)…", "⏳ Updating the course index (one time only)…"], ["OCR (PDF scannés)", "OCR (scanned PDFs)"], ["désactivé", "disabled"], ["⚠️ Aucun texte n'a pu être lu dans ce PDF scanné (OCR sans résultat).", "⚠️ No text could be read in this scanned PDF (OCR returned nothing)."], ["Tester Gemini", "Test Gemini"], ["Profil", "Profile"], ["Mon profil", "My profile"], ["Ajoutez votre photo et ajustez vos informations. Elles apparaissent dans le menu et sur l'accueil.", "Add your photo and adjust your information. They appear in the menu and on the home page."], ["Ajouter une photo", "Add a photo"], ["Retirer la photo", "Remove the photo"], ["Enregistrer", "Save"], ["Ajoutez une photo pour personnaliser votre espace.", "Add a photo to personalize your space."], ["Collège", "Middle school"], ["Lycée", "High school"], ["Études supérieures", "Higher education"], ["Réviser mes cours", "Revise my courses"], ["Préparer un examen", "Prepare for an exam"], ["Mieux comprendre un chapitre", "Understand a chapter better"], ["✅ Photo de profil enregistrée.", "✅ Profile photo saved."], ["✅ Photo retirée.", "✅ Photo removed."], ["✅ Profil enregistré.", "✅ Profile saved."], ["⚠️ Image trop volumineuse (8 Mo maximum).", "⚠️ Image too large (8 MB maximum)."], ["⚠️ Image illisible : choisissez un fichier JPG ou PNG.", "⚠️ Unreadable image: choose a JPG or PNG file."], ["Pas encore commencé : générez une série dans Flashcards.", "Not started: generate a set in Flashcards."], ["Pas encore commencé : terminez un quiz pour obtenir une moyenne.", "Not started: finish a quiz to get an average."], ["Pas encore commencé : lancez une colle orale.", "Not started: start an oral exam."], ["Générez vos flashcards pour commencer à mémoriser.", "Generate your flashcards to start memorizing."], ["Terminez un quiz pour mesurer ce que vous retenez.", "Finish a quiz to measure what you retain."], ["Passez une colle orale pour vous entraîner à expliquer le cours.", "Take an oral exam to practice explaining the course."], ["Bravo : les trois activités sont lancées. Continuez pour monter vers 100 %.", "Well done: all three activities are started. Keep going towards 100%."], ["question(s) posée(s) à l'assistant", "question(s) asked to the assistant"], ["Résumé :", "Summary:"], ["généré", "generated"], ["non généré", "not generated"], ["chapitre(s) épinglé(s) dans À revoir", "chapter(s) pinned in To review"], ["d'après vos réponses de quiz sur ce cours", "based on your quiz answers for this course"], ["Moyenne de la progression de tous vos cours. Chaque cours compte 3 activités (flashcards, quiz, colle orale) : une activité non commencée compte pour 0 %.", "Average progress of all your courses. Each course counts 3 activities (flashcards, quiz, oral exam): an activity not started counts as 0%."], ["Le détail pédagogique reste lié au cours sélectionné : activités, points forts, points faibles et prochaine étape.", "The detailed breakdown stays linked to the selected course: activities, strengths, weaknesses and next step."], ["Résumé · Flashcards · Quiz / QCM · Colle orale · Assistant IA", "Summary · Flashcards · Quiz / MCQ · Oral exam · AI Assistant"], ["AKORI transforme vos cours PDF en un espace de révision intelligent : résumé, flashcards roulette, quiz, colle orale et assistant RAG.", "AKORI turns your PDF courses into a smart revision space: summary, roulette flashcards, quiz, oral exam and RAG assistant."], ["Passages indexés", "Indexed passages"], ["dans votre espace", "in your space"], ["Questions posées", "Questions asked"], ["Progression du cours actif", "Active course progress"], ["flashcards, quiz et colle orale", "flashcards, quiz and oral exam"], ["💡 Guide de révision : que faire avec chaque fonction ?", "💡 Revision guide: what to do with each feature"], ["Importez vos PDF, même scannés : AKORI lit le texte, le découpe et l'indexe.", "Import your PDFs, even scanned ones: AKORI reads the text, splits it and indexes it."], ["Les points clés du cours en un coup d'œil, dans votre langue.", "The key points of the course at a glance, in your language."], ["Posez vos questions : la réponse s'appuie sur votre cours, avec la page citée. Épinglez ou écoutez-la.", "Ask your questions: the answer relies on your course, with the page cited. Pin it or listen to it."], ["Au moins 7 cartes en mode roulette : cliquez pour stopper, la réponse s'efface à chaque relance.", "At least 7 cards in roulette mode: click to stop, the answer is hidden at each restart."], ["Testez-vous : correction expliquée, points forts et faibles dans Progression.", "Test yourself: explained correction, strengths and weaknesses in Progress."], ["Répondez à l'oral ou à l'écrit : note sur 10 d'après votre cours et page à relire.", "Answer orally or in writing: score out of 10 based on your course and the page to reread."], ["Retrouvez les réponses que vous avez épinglées, cours par cours.", "Find the answers you pinned, course by course."], ["Importer un PDF →", "Import a PDF →"], ["Générer le résumé →", "Generate the summary →"], ["Poser une question →", "Ask a question →"], ["Lancer la roulette →", "Start the roulette →"], ["Passer un quiz →", "Take a quiz →"], ["Passer une colle →", "Take an oral →"], ["Ouvrir À revoir →", "Open To review →"], ["Continuer", "Continue"], ["Commencer", "Start"], ["PROCHAINE ÉTAPE", "NEXT STEP"], ["Moyenne des colles", "Oral exam average"], ["tous cours confondus", "all courses combined"], ["au moins une activité faite", "at least one activity done"], ["Colle orale", "Oral exam"], ["AKORI vous interroge sur votre cours, comme à l'oral. Répondez à l'écrit ou à la voix : la correction se base uniquement sur le contenu du cours et vous indique la page à relire.", "AKORI quizzes you on your course, like an oral exam. Answer in writing or by voice: the grading relies only on the course content and tells you which page to reread."], ["Prêt pour votre colle ?", "Ready for your oral?"], ["Cliquez sur « Nouvelle question » : AKORI vous interroge sur votre cours, comme à l'oral.", "Click “New question”: AKORI quizzes you on your course, like an oral exam."], ["Nouvelle question", "New question"], ["Dicter ma réponse", "Dictate my answer"], ["Votre réponse", "Your answer"], ["Écrivez votre réponse ici, ou cliquez sur « Dicter ma réponse »…", "Write your answer here, or click “Dictate my answer”…"], ["Corriger ma réponse", "Grade my answer"], ["Question orale", "Oral question"], ["Très bien", "Very good"], ["Correct, à compléter", "Correct, needs completing"], ["À reprendre", "To redo"], ["Points maîtrisés", "Mastered points"], ["À retravailler", "To work on"], ["Aucun point clé repéré.", "No key point found."], ["Rien d'oublié, bravo.", "Nothing forgotten, well done."], ["À relire", "To reread"], ["Réponse modèle", "Model answer"], ["Mes dernières colles", "My latest orals"], ["Répondez à l'écrit ou à la voix, puis cliquez sur « Corriger ma réponse ».", "Answer in writing or by voice, then click “Grade my answer”."], ["⚠️ Cliquez d'abord sur « Nouvelle question ».", "⚠️ Click “New question” first."], ["⚠️ Écrivez ou dictez une réponse avant de la faire corriger.", "⚠️ Write or dictate an answer before grading it."], ["Correction approximative (IA indisponible).", "Approximate grading (AI unavailable)."], ["Liste des utilisateurs", "User list"], ["Rechercher un utilisateur", "Search a user"], ["N°", "No."], ["Profil", "Profile"], ["E-mail", "Email"], ["Mot de passe", "Password"], ["Chiffré", "Encrypted"], ["Modifier", "Edit"], ["Supprimer", "Delete"], ["Générer un mot de passe temporaire", "Generate a temporary password"], ["Sélectionnez un utilisateur dans la liste ou cliquez sur « Modifier ».", "Select a user in the list or click “Edit”."], ["Mot de passe chiffré : personne ne peut le lire. Définissez-en un nouveau ou générez un mot de passe temporaire.", "Encrypted password: nobody can read it. Set a new one or generate a temporary password."], ["Créé le", "Created on"], ["Afficher le mot de passe", "Show password"], ["Épingler comme chapitre", "Pin as chapter"], ["Lire à voix haute", "Read aloud"], ["Arrêter la lecture", "Stop reading"], ["Épinglé ✓", "Pinned ✓"], ["Lecture vocale indisponible", "Voice reading unavailable"], ["Extrait", "Excerpt"], ["Chapitres", "Chapters"], ["Chapitres épinglés", "Pinned chapters"], ["Les réponses de l'assistant que vous épinglez depuis le chat sont rangées ici, cours par cours. Relisez-les, ou écoutez-les, avant l'examen.", "The assistant answers you pin from the chat are kept here, course by course. Reread them, or listen to them, before the exam."], ["Aucun chapitre épinglé pour ce cours.", "No pinned chapter for this course."], ["Dans l'assistant, cliquez sur « Épingler comme chapitre » sous une réponse utile.", "In the assistant, click “Pin as chapter” under a useful answer."], ["Retirer", "Remove"], ["📌 Chapitre épinglé", "📌 Chapter pinned"], ["Retrouvez-le dans À revoir.", "Find it in To review."], ["Recherche (médiane)", "Search (median)"], ["1er mot (médiane)", "First word (median)"], ["Réponse complète (médiane)", "Full answer (median)"], ["Réponse complète (95e centile)", "Full answer (95th percentile)"], ["Questions hors cours refusées", "Off-topic questions declined"], ["Modèle d'embeddings", "Embedding model"], ["Seuil de pertinence", "Relevance threshold"], ["Mesures sur", "Measured over"]];
   const PATTERNS = [["^(\\d+) maîtrisée\\(s\\) sur (\\d+) · (\\d+) à revoir$", "$1 mastered out of $2 · $3 to review"], ["^(\\d+) maîtrisée\\(s\\) sur (\\d+)$", "$1 mastered out of $2"], ["^(\\d+) quiz terminé\\(s\\) · moyenne (\\d+) % sur (\\d+) questions$", "$1 quiz(zes) completed · average $2% over $3 questions"], ["^(\\d+) colle\\(s\\) · moyenne (.+)\\/10$", "$1 oral(s) · average $2/10"], ["^Progression du cours · (.*)$", "Course progress · $1"], ["^Moyenne de 3 activités : flashcards, quiz et colle orale \\((\\d)\\/3 commencées\\)\\. Une activité non commencée compte pour 0 %\\.$", "Average of 3 activities: flashcards, quiz and oral exam ($1/3 started). An activity not started counts as 0%."], ["^dans le cours actif \\((\\d+) au total\\)$", "in the active course ($1 in total)"], ["^à l'assistant sur ce cours \\((\\d+) sur tous vos cours\\)$", "to the assistant on this course ($1 across all your courses)"], ["^(\\d+) quiz terminé\\(s\\), tous cours$", "$1 quiz(zes) completed, all courses"], ["^(\\d+) colle\\(s\\), tous cours$", "$1 oral(s), all courses"], ["^Flashcards (.+) · Quiz (.+) · Colle (.+)$", "Flashcards $1 · Quiz $2 · Oral $3"], ["^Revoyez vos (\\d+) flashcard\\(s\\) marquée\\(s\\) « à revoir »\\.$", "Review your $1 flashcard(s) marked “to review”."], ["^(\\d+) passages indexés · Progression du cours (\\d+)%$", "$1 indexed passages · Course progress $2%"], ["^⏳ Préparation de la question… \\((\\d+) s\\)$", "⏳ Preparing the question… ($1 s)"], ["^⏳ Correction en cours… \\((\\d+) s\\)$", "⏳ Grading in progress… ($1 s)"], ["^✅ Note : (\\d+)\\/10$", "✅ Score: $1/10"], ["^(\\d+) séance\\(s\\) · moyenne (.+)\\/10$", "$1 session(s) · average $2/10"], ["^Source : (.*)$", "Source: $1"], ["^(\\d+) cours · (\\d+) échanges · (.+)$", "$1 courses · $2 exchanges · $3"], ["^(\\d+) connexions$", "$1 sign-ins"], ["^✅ Mot de passe temporaire de « (.+) » : (.+) — à lui communiquer \\(affiché une seule fois\\)\\.$", "✅ Temporary password of “$1”: $2 — give it to the user (shown only once)."], ["^ℹ️ Pour supprimer « (.+) » : cochez la confirmation, puis cliquez sur « Supprimer le compte »\\.$", "ℹ️ To delete “$1”: tick the confirmation, then click “Delete the account”."], ["^ℹ️ Modification de « (.+) » : choisissez une action ci-dessous\\.$", "ℹ️ Editing “$1”: choose an action below."], ["^Clé API Gemini invalide : elle contient des caractères non autorisés \\(accents, symboles\\)\\. Collez la clé exacte, qui commence par AIza, dans le secret GEMINI_API_KEY\\.$", "Invalid Gemini API key: it contains forbidden characters (accents, symbols). Paste the exact key, starting with AIza, into the GEMINI_API_KEY secret."], ["^Gemini est très sollicité en ce moment\\. Réessayez dans une dizaine de secondes\\.(.*)$", "Gemini is very busy right now. Try again in about ten seconds.$1"], ["^Quota Gemini atteint : la limite de requêtes de votre clé est épuisée \\(par minute ou par jour\\)\\. Attendez une minute ou utilisez une autre clé\\.(.*)$", "Gemini quota reached: your key's request limit is used up (per minute or per day). Wait a minute or use another key.$1"], ["^Aucun modèle Gemini n'est accessible avec cette clé \\(404\\)\\. Vérifiez GEMINI_API_KEY et les noms de modèles\\.(.*)$", "No Gemini model is available with this key (404). Check GEMINI_API_KEY and the model names.$1"], ["^Connexion à Gemini impossible \\(réseau ou délai dépassé\\)\\. Réessayez dans un instant\\.(.*)$", "Cannot reach Gemini (network or timeout). Try again in a moment.$1"], ["^⏳ Lecture OCR des pages scannées (\\d+)\\/(\\d+)…$", "⏳ Reading scanned pages with OCR $1/$2…"], ["^✅ '(.+)' indexé avec succès \\((\\d+) fragments, OCR sur (\\d+) pages\\)\\.$", "✅ '$1' indexed successfully ($2 fragments, OCR on $3 pages)."], ["^Chapitre (\\d+)$", "Chapter $1"], ["^(\\d+) réponse\\(s\\)$", "$1 answer(s)"], ["^✅ '(.+)' indexé avec succès \\((\\d+) fragments\\)\\.$", "✅ '$1' indexed successfully ($2 fragments)."], ["^✅ '(.+)' est déjà indexé : réutilisé instantanément\\.$", "✅ '$1' is already indexed: reused instantly."], ["^❌ Erreur lors de l'indexation : (.*)$", "❌ Indexing error: $1"], ["^⏳ Indexation (\\d+)\\/(\\d+)…$", "⏳ Indexing $1/$2…"], ["^⚠️ Fichier trop volumineux \\(maximum (\\d+) Mo\\)\\.$", "⚠️ File too large (maximum $1 MB)."], ["^✅ (\\d+) flashcards prêtes !$", "✅ $1 flashcards ready!"], ["^⚠️ Seulement (\\d+) flashcard\\(s\\) obtenue\\(s\\) : il en faut au moins (\\d+)\\. Relancez la génération\\.$", "⚠️ Only $1 flashcard(s) obtained: at least $2 are needed. Generate again."], ["^❌ Erreur : (.*)$", "❌ Error: $1"], ["^⚠️ Génération impossible : (.*)$", "⚠️ Generation failed: $1"], ["^✅ Quiz de (\\d+) questions généré\\.$", "✅ Quiz of $1 questions generated."], ["^🎯 Quiz terminé : (\\d+)\\/(\\d+)\\.$", "🎯 Quiz completed: $1/$2."], ["^Score : (\\d+)$", "Score: $1"], ["^(\\d+)% de bonnes réponses$", "$1% correct answers"], ["^Bonne réponse : (.*)$", "Correct answer: $1"], ["^Le titre du document est : (.*)$", "The title of the document is: $1"], ["^QUIZ \\/ QCM · (.*)$", "QUIZ / MCQ · $1"], ["^(\\d+) fragments indexés · Progression (\\d+)% · RAG local$", "$1 indexed fragments · Progress $2% · Local RAG"], ["^Progression réelle · (.*)$", "Real progress · $1"], ["^Ajouté le (.*)$", "Added on $1"], ["^Indexé · (\\d+) fragments$", "Indexed · $1 fragments"], ["^✅ Compte « (.+) » (activé|désactivé)\\.$", "✅ Account “$1” updated."], ["^✅ Mot de passe de « (.+) » réinitialisé.*$", "✅ Password of “$1” reset (their remembered sign-ins are revoked)."], ["^✅ « (.+) » est maintenant (administrateur|utilisateur)\\.$", "✅ “$1” role updated."], ["^✅ Compte « (.+) » et toutes ses données supprimés\\.$", "✅ Account “$1” and all its data deleted."], ["^✅ Sauvegarde créée \\((.+)\\)\\.$", "✅ Backup created ($1)."], ["^✅ (\\d+) connexion\\(s\\) mémorisée\\(s\\) expirée\\(s\\) purgée\\(s\\)\\.$", "✅ $1 expired remembered sign-in(s) purged."], ["^✅ Journal allégé : (\\d+) ligne\\(s\\) ancienne\\(s\\) supprimée\\(s\\)\\.$", "✅ Log trimmed: $1 old line(s) removed."], ["^✅ Index et cours rechargés.*$", "✅ Indexes and courses will be reloaded from disk on each user's next action."], ["^⏳ Génération des flashcards… \\((\\d+) s\\)$", "⏳ Generating flashcards… ($1 s)"], ["^⏳ Génération du quiz… \\((\\d+) s\\)$", "⏳ Generating the quiz… ($1 s)"], ["^⏳ Génération du résumé… \\((\\d+) s\\)$", "⏳ Generating the summary… ($1 s)"], ["^C'est parti (.+) !$", "Let's go $1!"], ["^Bonjour (.+) 👋$", "Hello $1 👋"], ["^⚠️ Mot de passe trop court \\((\\d+) caractères minimum\\)\\.$", "⚠️ Password too short ($1 characters minimum)."]].map(([re, to]) => [new RegExp(re), to]);
   I18N.push(["Plan de révision", "Revision plan"],["Plan de révision intelligent", "Smart revision plan"],["Date de l'examen", "Exam date"],["Intitulé (facultatif)", "Title (optional)"],["Portée du plan", "Plan scope"],["Minutes de révision par jour", "Revision minutes per day"],["Générer / mettre à jour le plan", "Generate / update plan"],["Supprimer le plan", "Delete plan"],["Mes modules · espace semestriel", "My modules · semester space"],["Nouveau module", "New module"],["Semestre", "Semester"],["Créer le module", "Create module"],["Module du cours actif", "Active course module"],["Supprimer ce module", "Delete this module"],["Chercher dans", "Search in"],["Ce cours", "This course"],["Mon module", "My module"],["Tout mon espace", "My whole space"],["Mon historique de révision", "My revision history"],["Conversation du cours actif", "Active course conversation"],["Aujourd'hui", "Today"],["Demain", "Tomorrow"],["Hier", "Yesterday"],["Jour de repos : laissez la mémoire consolider.", "Rest day: let your memory consolidate."],["Jour de l'examen", "Exam day"],["Fait", "Done"],["Commencer", "Start"],["Jour J", "D-Day"],["de préparation estimée", "estimated readiness"],["page(s) faible(s) à relire", "weak page(s) to reread"],["min de révision cette semaine", "revision min this week"],["jour(s) d'affilée", "day streak"],["jour(s) étudié(s) sur 30", "day(s) studied out of 30"],["séance(s) au total", "session(s) in total"],["moyenne des quiz", "quiz average"],["14 derniers jours", "Last 14 days"],["Mes lacunes (notions les moins réussies aux quiz)", "My gaps (concepts least mastered in quizzes)"],["Votre journal de révision commence ici.", "Your revision journal starts here."],["Indiquez la date de votre examen.", "Enter your exam date."],["Sans module", "No module"],["Aucun module", "No module"],["Tous mes cours", "All my courses"],["Jour de repos", "Rest day"]);
-  I18N.push(["Mes dossiers et modules", "My folders and modules"],["Importez vos PDF (même scannés) et rangez-les par module et par semestre.", "Import your PDFs (even scanned ones) and sort them by module and semester."],["Ajoutez un ou plusieurs PDF : AKORI lit le texte, lance l'OCR si la page est une image, puis indexe chaque page.", "Add one or more PDFs: AKORI reads the text, runs OCR if a page is an image, then indexes every page."],["Créez un module par matière (ex. Réseaux, Algorithmique) et choisissez son semestre.", "Create a module per subject (e.g. Networks, Algorithms) and pick its semester."],["Rangez directement vos nouveaux fichiers dans un module au moment de l'import.", "File your new documents straight into a module when you import them."],["Un semestre contient souvent plusieurs cours : un module les réunit pour les interroger ensemble.", "A semester often holds several courses: a module groups them so you can query them together."],["Importer un PDF", "Import a PDF"],["Les points clés du cours en un coup d'œil, dans votre langue.", "The key points of the course at a glance, in your language."],["Choisissez le cours actif en haut de la page.", "Pick the active course at the top of the page."],["Lancez « Générer le résumé » : le texte est conservé avec le cours.", "Click “Generate summary”: the text is saved with the course."],["Relisez-le la veille d'un examen, ou au début d'une séance.", "Reread it the day before an exam, or at the start of a session."],["Le résumé revient dans votre plan de révision comme première étape.", "The summary comes back in your revision plan as the first step."],["Générer le résumé", "Generate summary"],["Posez vos questions : la réponse s'appuie sur votre cours, avec la page citée.", "Ask your questions: the answer relies on your course, with the page cited."],["Choisissez où chercher : ce cours, tout un module, ou tout votre espace.", "Choose where to search: this course, a whole module, or your whole space."],["Lisez la réponse et ouvrez « Sources » pour voir les passages et les pages utilisés.", "Read the answer and open “Sources” to see the passages and pages used."],["Épinglez une réponse dans « À revoir », ou écoutez-la à voix haute.", "Pin an answer to “To review”, or listen to it aloud."],["Si l'information n'est pas dans vos cours, AKORI le dit au lieu d'inventer.", "If the information is not in your courses, AKORI says so instead of making it up."],["Poser une question", "Ask a question"],["Au moins 7 cartes en mode roulette pour mémoriser activement.", "At least 7 cards in roulette mode to memorize actively."],["Générez les cartes à partir du cours actif.", "Generate the cards from the active course."],["Cliquez pour stopper la roulette, essayez de répondre, puis affichez la réponse.", "Click to stop the roulette, try to answer, then reveal the answer."],["Marquez « Je savais » ou « À revoir » : les cartes à revoir reviennent dans votre plan.", "Mark “I knew it” or “To review”: cards to review come back in your plan."],["Mieux vaut 10 minutes chaque jour qu'une heure la veille : c'est la répétition espacée.", "10 minutes every day beat one hour the night before: that is spaced repetition."],["Lancer la roulette", "Spin the roulette"],["Testez-vous : correction expliquée, points forts et points faibles.", "Test yourself: explained corrections, strengths and weaknesses."],["Générez un quiz de 5 questions.", "Generate a 5-question quiz."],["Répondez, validez, lisez l'explication, puis passez à la suite.", "Answer, validate, read the explanation, then move on."],["Vos erreurs alimentent la carte de vos lacunes et les pages à relire.", "Your mistakes feed your gap map and the pages to reread."],["Un quiz raté n'est pas un échec : il indique exactement quelle page relire.", "A failed quiz is not a failure: it tells you exactly which page to reread."],["Passer un quiz", "Take a quiz"],["Répondez à l'oral ou à l'écrit, comme devant un examinateur.", "Answer aloud or in writing, as in front of an examiner."],["AKORI choisit un passage de votre cours et pose une question ouverte.", "AKORI picks a passage from your course and asks an open question."],["Dictez votre réponse au micro ou écrivez-la.", "Dictate your answer to the microphone or type it."],["Recevez une note sur 10, ce qui manquait, et la page à relire.", "Get a mark out of 10, what was missing, and the page to reread."],["Dire la réponse à voix haute révèle ce que vous maîtrisez vraiment.", "Saying the answer aloud reveals what you really master."],["Passer une colle", "Take an oral"],["Indiquez la date de l'examen : AKORI construit le plan jour par jour.", "Enter the exam date: AKORI builds a day-by-day plan."],["Saisissez la date, la portée (un cours, un module, tout) et le temps disponible par jour.", "Enter the date, the scope (a course, a module, everything) and your daily time."],["Le plan mélange vos points faibles et une répétition espacée (1, 3, 7 puis 14 jours).", "The plan mixes your weak points with spaced repetition (1, 3, 7 then 14 days)."],["Il se recalcule après chaque séance et vous indique les pages à relire.", "It recalculates after every session and shows the pages to reread."],["Un jour de repos est prévu : la mémoire consolide aussi quand vous ne travaillez pas.", "A rest day is planned: memory also consolidates when you are not working."],["Créer mon plan", "Create my plan"],["Retrouvez les réponses épinglées, cours par cours.", "Find your pinned answers, course by course."],["Épinglez une réponse de l'assistant depuis le chat.", "Pin an assistant answer from the chat."],["Retrouvez-la ici, rangée par cours.", "Find it here, sorted by course."],["Relisez-la ou écoutez-la avant l'examen.", "Reread it or listen to it before the exam."],["C'est votre fiche de révision personnelle, écrite avec vos propres questions.", "It is your personal revision sheet, written with your own questions."],["Ouvrir À revoir", "Open To review"],["Un état clair : flashcards, quiz et colle orale, cours par cours.", "A clear status: flashcards, quizzes and oral practice, course by course."],["Consultez la vue globale, puis le détail du cours choisi.", "Check the global view, then the detail of the chosen course."],["Chaque pourcentage précise sur quoi il porte (cartes maîtrisées, quiz terminés…).", "Each percentage states what it measures (mastered cards, completed quizzes…)."],["Repérez les notions à renforcer.", "Spot the concepts to reinforce."],["La progression d'un cours est la moyenne de ses trois activités.", "A course's progress is the average of its three activities."],["Voir ma progression", "See my progress"],["Votre journal de révision et la carte de vos lacunes.", "Your revision journal and the map of your gaps."],["Chaque séance est notée : quiz, flashcards, colle orale, questions.", "Every session is logged: quizzes, flashcards, oral practice, questions."],["Suivez votre série de jours et vos notions les moins réussies.", "Follow your day streak and your least mastered concepts."],["L'assistant adapte ses explications à votre niveau et à vos résultats.", "The assistant adapts its explanations to your level and your results."],["Plus vous révisez, plus les réponses s'ajustent à vous.", "The more you revise, the better the answers fit you."],["Ouvrir l'historique", "Open history"],["Les réponses viennent de vos cours, et chacune indique sa page.", "Answers come from your courses, and each one shows its page."],["💡 Guide de révision : cliquez sur une fonction pour la découvrir en détail", "💡 Revision guide: click a feature to explore it in detail"],["AKORI transforme vos cours PDF en un espace de révision intelligent : résumé, flashcards roulette, quiz, colle orale, plan de révision et assistant RAG.", "AKORI turns your PDF courses into a smart revision space: summary, roulette flashcards, quiz, oral practice, revision plan and RAG assistant."],["Plan", "Plan"],["Assistant IA", "AI Assistant"],["Ajouter les nouveaux fichiers au module", "Add new files to the module"],["Sélectionnez un ou plusieurs PDF : extraction et indexation automatiques.", "Select one or more PDFs: automatic extraction and indexing."],["Un semestre contient souvent plusieurs cours. Regroupez-les par module (matière) et par semestre pour interroger simultanément plusieurs unités d'enseignement (ex. Systèmes d'exploitation, Réseaux, Algorithmique) au sein d'un même espace de travail : dans l'Assistant IA, choisissez « Mon module » ou « Tout mon espace ».", "A semester often holds several courses. Group them by module (subject) and semester to query several teaching units at once (e.g. Operating Systems, Networks, Algorithms) within one workspace: in the AI Assistant, choose “My module” or “My whole space”."],["AKORI suit vos interactions (quiz, flashcards, colle orale, questions) pour cartographier vos lacunes conceptuelles et adapter dynamiquement le niveau d'explication des réponses générées par l'assistant.", "AKORI tracks your interactions (quizzes, flashcards, oral practice, questions) to map your conceptual gaps and dynamically adapt the explanation level of the assistant's answers."]);
+  I18N.push(["Mes dossiers et modules", "My folders and modules"],["Importez vos PDF (même scannés) et rangez-les par module et par semestre.", "Import your PDFs (even scanned ones) and sort them by module and semester."],["Ajoutez un ou plusieurs PDF : AKORI lit le texte, lance l'OCR si la page est une image, puis indexe chaque page.", "Add one or more PDFs: AKORI reads the text, runs OCR if a page is an image, then indexes every page."],["Créez un module par matière (ex. Réseaux, Algorithmique) et choisissez son semestre.", "Create a module per subject (e.g. Networks, Algorithms) and pick its semester."],["Rangez directement vos nouveaux fichiers dans un module au moment de l'import.", "File your new documents straight into a module when you import them."],["Un semestre contient souvent plusieurs cours : un module les réunit pour les interroger ensemble.", "A semester often holds several courses: a module groups them so you can query them together."],["Importer un PDF", "Import a PDF"],["Les points clés du cours en un coup d'œil, dans votre langue.", "The key points of the course at a glance, in your language."],["Choisissez le cours actif en haut de la page.", "Pick the active course at the top of the page."],["Lancez « Générer le résumé » : le texte est conservé avec le cours.", "Click “Generate summary”: the text is saved with the course."],["Relisez-le la veille d'un examen, ou au début d'une séance.", "Reread it the day before an exam, or at the start of a session."],["Le résumé revient dans votre plan de révision comme première étape.", "The summary comes back in your revision plan as the first step."],["Générer le résumé", "Generate summary"],["Posez vos questions : la réponse s'appuie sur votre cours, avec la page citée.", "Ask your questions: the answer relies on your course, with the page cited."],["Choisissez où chercher : ce cours, tout un module, ou tout votre espace.", "Choose where to search: this course, a whole module, or your whole space."],["Lisez la réponse et ouvrez « Sources » pour voir les passages et les pages utilisés.", "Read the answer and open “Sources” to see the passages and pages used."],["Épinglez une réponse dans « À revoir », ou écoutez-la à voix haute.", "Pin an answer to “To review”, or listen to it aloud."],["Si l'information n'est pas dans vos cours, AKORI le dit au lieu d'inventer.", "If the information is not in your courses, AKORI says so instead of making it up."],["Poser une question", "Ask a question"],["Au moins 7 cartes en mode roulette pour mémoriser activement.", "At least 7 cards in roulette mode to memorize actively."],["Générez les cartes à partir du cours actif.", "Generate the cards from the active course."],["Cliquez pour stopper la roulette, essayez de répondre, puis affichez la réponse.", "Click to stop the roulette, try to answer, then reveal the answer."],["Marquez « Je savais » ou « À revoir » : les cartes à revoir reviennent dans votre plan.", "Mark “I knew it” or “To review”: cards to review come back in your plan."],["Mieux vaut 10 minutes chaque jour qu'une heure la veille : c'est la répétition espacée.", "10 minutes every day beat one hour the night before: that is spaced repetition."],["Lancer la roulette", "Spin the roulette"],["Testez-vous : correction expliquée, points forts et points faibles.", "Test yourself: explained corrections, strengths and weaknesses."],["Générez un quiz de 5 questions.", "Generate a 5-question quiz."],["Répondez, validez, lisez l'explication, puis passez à la suite.", "Answer, validate, read the explanation, then move on."],["Vos erreurs alimentent la carte de vos lacunes et les pages à relire.", "Your mistakes feed your gap map and the pages to reread."],["Un quiz raté n'est pas un échec : il indique exactement quelle page relire.", "A failed quiz is not a failure: it tells you exactly which page to reread."],["Passer un quiz", "Take a quiz"],["Répondez à l'oral ou à l'écrit, comme devant un examinateur.", "Answer aloud or in writing, as in front of an examiner."],["AKORI choisit un passage de votre cours et pose une question ouverte.", "AKORI picks a passage from your course and asks an open question."],["Dictez votre réponse au micro ou écrivez-la.", "Dictate your answer to the microphone or type it."],["Recevez une note sur 10, ce qui manquait, et la page à relire.", "Get a mark out of 10, what was missing, and the page to reread."],["Dire la réponse à voix haute révèle ce que vous maîtrisez vraiment.", "Saying the answer aloud reveals what you really master."],["Passer une colle", "Take an oral"],["Indiquez la date de l'examen : AKORI construit le plan jour par jour.", "Enter the exam date: AKORI builds a day-by-day plan."],["Saisissez la date, la portée (un cours, un module, tout) et le temps disponible par jour.", "Enter the date, the scope (a course, a module, everything) and your daily time."],["Le plan mélange vos points faibles et une répétition espacée (1, 3, 7 puis 14 jours).", "The plan mixes your weak points with spaced repetition (1, 3, 7 then 14 days)."],["Il se recalcule après chaque séance et vous indique les pages à relire.", "It recalculates after every session and shows the pages to reread."],["Un jour de repos est prévu : la mémoire consolide aussi quand vous ne travaillez pas.", "A rest day is planned: memory also consolidates when you are not working."],["Créer mon plan", "Create my plan"],["Retrouvez les réponses épinglées, cours par cours.", "Find your pinned answers, course by course."],["Épinglez une réponse de l'assistant depuis le chat.", "Pin an assistant answer from the chat."],["Retrouvez-la ici, rangée par cours.", "Find it here, sorted by course."],["Relisez-la ou écoutez-la avant l'examen.", "Reread it or listen to it before the exam."],["C'est votre fiche de révision personnelle, écrite avec vos propres questions.", "It is your personal revision sheet, written with your own questions."],["Ouvrir À revoir", "Open To review"],["Un état clair : flashcards, quiz et colle orale, cours par cours.", "A clear status: flashcards, quizzes and oral practice, course by course."],["Touchez la vue globale pour voir chaque cours, puis un cours pour son détail complet.", "Tap the global view to see each course, then a course for its full detail."],["Chaque pourcentage précise sur quoi il porte (cartes maîtrisées, quiz terminés…).", "Each percentage states what it measures (mastered cards, completed quizzes…)."],["Repérez les notions à renforcer.", "Spot the concepts to reinforce."],["La progression d'un cours est la moyenne de ses trois activités.", "A course's progress is the average of its three activities."],["Voir ma progression", "See my progress"],["Votre journal de révision et la carte de vos lacunes.", "Your revision journal and the map of your gaps."],["Chaque séance est notée : quiz, flashcards, colle orale, questions.", "Every session is logged: quizzes, flashcards, oral practice, questions."],["Suivez votre série de jours et vos notions les moins réussies.", "Follow your day streak and your least mastered concepts."],["L'assistant adapte ses explications à votre niveau et à vos résultats.", "The assistant adapts its explanations to your level and your results."],["Plus vous révisez, plus les réponses s'ajustent à vous.", "The more you revise, the better the answers fit you."],["Ouvrir l'historique", "Open history"],["Les réponses viennent de vos cours, et chacune indique sa page.", "Answers come from your courses, and each one shows its page."],["💡 Guide de révision : cliquez sur une fonction pour la découvrir en détail", "💡 Revision guide: click a feature to explore it in detail"],["AKORI transforme vos cours PDF en un espace de révision intelligent : résumé, flashcards roulette, quiz, colle orale, plan de révision et assistant RAG.", "AKORI turns your PDF courses into a smart revision space: summary, roulette flashcards, quiz, oral practice, revision plan and RAG assistant."],["Plan", "Plan"],["Assistant IA", "AI Assistant"],["Ajouter les nouveaux fichiers au module", "Add new files to the module"],["Sélectionnez un ou plusieurs PDF : extraction et indexation automatiques.", "Select one or more PDFs: automatic extraction and indexing."],["Un semestre contient souvent plusieurs cours. Regroupez-les par module (matière) et par semestre pour interroger simultanément plusieurs unités d'enseignement (ex. Systèmes d'exploitation, Réseaux, Algorithmique) au sein d'un même espace de travail : dans l'Assistant IA, choisissez « Mon module » ou « Tout mon espace ».", "A semester often holds several courses. Group them by module (subject) and semester to query several teaching units at once (e.g. Operating Systems, Networks, Algorithms) within one workspace: in the AI Assistant, choose “My module” or “My whole space”."],["AKORI suit vos interactions (quiz, flashcards, colle orale, questions) pour cartographier vos lacunes conceptuelles et adapter dynamiquement le niveau d'explication des réponses générées par l'assistant.", "AKORI tracks your interactions (quizzes, flashcards, oral practice, questions) to map your conceptual gaps and dynamically adapt the explanation level of the assistant's answers."]);
   I18N.push(["Générez un quiz de 5 questions.", "Generate a 5-question quiz."],["Touchez une réponse : la correction et l'explication s'affichent aussitôt, sans valider.", "Tap an answer: the correction and explanation appear instantly, no need to validate."],["Glissez vers la gauche pour passer à la question suivante. Vos erreurs alimentent la carte de vos lacunes.", "Swipe left to go to the next question. Your mistakes feed your gap map."],["La carte mentale du cours, d'un seul regard.", "The course mind map at a glance."],["Choisissez le cours actif puis lancez « Générer la mindmap ».", "Pick the active course then click “Generate mind map”."],["Le thème est au centre, les grandes notions autour, leurs détails au bout des branches.", "The theme is at the center, the main concepts around it, their details at the branch tips."],["Cliquez sur une branche pour la replier ou la déplier et réviser bloc par bloc.", "Click a branch to fold or unfold it and revise block by block."],["La carte est conservée avec le cours : vous la retrouvez à chaque visite.", "The map is saved with the course: you find it at every visit."],["Ouvrir la mindmap", "Open the mind map"],["Mindmap", "Mind map"],["Mindmap du cours", "Course mind map"],["À propos", "About"],["✦ Générer la mindmap", "✦ Generate mind map"],["Générer la mindmap", "Generate mind map"],["La carte mentale du cours actif : le thème au centre, les grandes notions autour, leurs détails au bout. Cliquez sur une branche pour la replier.", "The mind map of the active course: the theme at the center, main concepts around it, details at the tips. Click a branch to fold it."],["Touchez une réponse : la correction s'affiche aussitôt.", "Tap an answer: the correction appears instantly."],["Cliquez sur une branche pour la replier ou la déplier.", "Click a branch to fold or unfold it."],["Aucune mindmap pour ce cours.", "No mind map for this course."],["← Présentation d'AKORI", "← About AKORI"]);
   I18N.push(["Touchez une réponse : la correction s'affiche aussitôt. Glissez vers la gauche pour passer à la question suivante.", "Tap an answer: the correction appears instantly. Swipe left to go to the next question."]);
   I18N.push(["Mes documents", "My documents"],["Modules · semestres", "Modules · semesters"],["Ajouter des PDF", "Add PDFs"],["Ranger les nouveaux PDF dans le module", "Put new PDFs in the module"],["Nouveau module", "New module"],["Supprimer", "Delete"],["Corriger", "Check"],["Dicter", "Dictate"],["Nouvelle question", "New question"],["Votre réponse", "Your answer"],["Écrivez ou dictez votre réponse…", "Type or dictate your answer…"],["La correction s'affichera ici.", "The correction will appear here."],["Note sur 10, points manquants et page à relire.", "Mark out of 10, missing points and page to reread."],["✦ Générer le résumé", "✦ Generate summary"],["Les points clés du cours actif, conservés avec le document.", "Key points of the active course, saved with the document."],["Vue d'ensemble", "Overview"],["Cours actif", "Active course"],["Mon examen", "My exam"],["Cours concernés", "Courses included"],["Minutes par jour", "Minutes per day"],["Mon journal de révision", "My revision journal"],["Thème clair ou sombre.", "Light or dark theme."],["Interface et réponses de l'IA.", "Interface and AI answers."],["Que voulez-vous faire ?", "What do you want to do?"],["Touchez une fonction pour voir comment elle marche.", "Tap a feature to see how it works."],["Cours importés", "Imported courses"],["Passages indexés (cours actif)", "Indexed passages (active course)"],["Questions posées (cours actif)", "Questions asked (active course)"],["Progression du cours actif", "Active course progress"],["AKORI · Espace de révision", "AKORI · Revision space"],["Vos cours,", "Your courses,"],["votre réussite", "your success"],["Un assistant de révision qui ne répond qu'avec vos propres documents.", "A revision assistant that answers only from your own documents."],["E-mail", "Email"],["Entrez votre adresse e-mail", "Enter your email address"],["Votre mot de passe", "Your password"],["Continuer", "Continue"],["OU", "OR"],["Créer un compte", "Create an account"],["J'ai déjà un compte", "I already have an account"],["Découvrir AKORI", "Discover AKORI"],["Comptes récents", "Recent accounts"],["Autre compte", "Other account"],["Une adresse réelle que vous consultez.", "A real address you check."],["Retapez le mot de passe", "Retype the password"],["Vos documents restent dans votre espace personnel. AKORI ne répond qu'à partir de vos cours.", "Your documents stay in your personal space. AKORI answers only from your courses."]);
@@ -7367,6 +7318,7 @@ I18N_SRC = r"""
   PATTERNS.push(...[["^Semaine (\\d+) · (.+) · (\\d+) min$", "Week $1 · $2 · $3 min"], ["^Plan sur (\\d+) semaines$", "$1-week plan"], ["^(\\d+) matière\\(s\\)$", "$1 subject(s)"], ["^(\\d+) séance\\(s\\)$", "$1 session(s)"],
     ["^par jour · dès (.+)$", "per day · from $1"], ["^Rythme (.+) · repos : (.+)$", "Pace $1 · rest: $2"], ["^Répétition espacée : rappel n° (\\d+) pour ancrer la mémoire à long terme\\.$", "Spaced repetition: reminder no. $1 to anchor long-term memory."],
     ["^Pages repérées grâce à vos erreurs(.*)$", "Pages spotted from your mistakes$1"], ["^Revue finale : (.+)$", "Final review: $1"]].map(([re, to]) => [new RegExp(re), to]));
+  I18N.push(["Voir la progression par cours →", "See progress by course →"],["← Vue globale", "← Global view"],["← Tous les cours", "← All courses"],["Touchez un cours pour voir le détail de chaque activité.", "Tap a course to see the detail of each activity."],["^PROGRESSION PAR COURS · (\\d+)% en moyenne$", "PROGRESS BY COURSE · $1% on average"],["ACTIVITÉS NOTÉES · elles forment la progression du cours", "SCORED ACTIVITIES · they make up the course progress"],["AUTRES ACTIVITÉS", "OTHER ACTIVITIES"],["Flashcards maîtrisées", "Mastered flashcards"],["Flashcards parcourues", "Flashcards reviewed"],["Résumé du cours", "Course summary"],["Questions à l'assistant", "Questions to the assistant"],["Chapitres épinglés", "Pinned chapters"],["généré", "generated"],["Le résumé de ce cours est prêt.", "This course's summary is ready."],["Pas encore généré.", "Not generated yet."],["Nombre de questions posées sur ce cours.", "Number of questions asked about this course."],["Aucune question posée pour l'instant.", "No question asked yet."],["Chapitres gardés dans « À revoir ».", "Chapters kept in “To review”."],["Aucun chapitre épinglé pour l'instant.", "No pinned chapter yet."],["Aucune série de flashcards pour l'instant.", "No flashcard set yet."],["^(\\d+) carte\\(s\\) vue\\(s\\) sur (\\d+)\\.$", "$1 card(s) seen out of $2."],["Choisissez ce cours comme cours actif pour reprendre ses activités.", "Make this course the active course to resume its activities."],["cours commencé(s)", "course(s) started"],["flashcards maîtrisées", "mastered flashcards"]);
   I18N.push(["Tout est maîtrisé, bravo !", "Everything mastered, well done!"],["Reviens dans quelques jours pour ancrer ces notions sur la durée.", "Come back in a few days to lock these concepts in for good."],
     ["Très bon travail !", "Great work!"],["Encore quelques notions à consolider, et ce sera parfait.", "A few more concepts to consolidate and it will be perfect."],
     ["Tu progresses !", "You're making progress!"],["Revois les notions ratées puis recommence : ça va venir.", "Review the missed concepts and try again: you'll get there."],
@@ -8112,44 +8064,44 @@ AKORI_NAV_JS = r"""
     });
   };
   window.setInterval(authWatch, 250);
-  // Progression : la vue d'ensemble ouvre le détail par cours (carrousel)
-  const gpOpen = (src) => {
-    const tpl = src.closest('.ak-pane, .tabitem, body').querySelector('.gp-modal');
-    if (!tpl) return;
-    const old = document.querySelector('body > .gp-modal'); if (old) old.remove();
-    const modal = tpl.cloneNode(true); document.body.appendChild(modal);
-    const cards = [...modal.querySelectorAll('.gp-card')];
-    const pager = [...modal.querySelectorAll('.gp-pager i')];
-    const at = ((src.closest('.gp-open') || src).className.match(/gp-at-(\d+)/) || [])[1];
-    let cur = at && +at < cards.length ? +at : 0;
-    const show = () => {
-      const n = cards.length;
-      cards.forEach((c, i) => {
-        c.classList.remove('pos0', 'posL', 'posR');
-        if (i === cur) c.classList.add('pos0');
-        else if (n > 1 && i === (cur - 1 + n) % n) c.classList.add('posL');
-        else if (n > 2 && i === (cur + 1) % n) c.classList.add('posR');
-        else if (n === 2 && i !== cur) c.classList.add('posR');
-      });
-      pager.forEach((p, i) => p.classList.toggle('on', i === cur));
-    };
-    const go = (d) => { cur = (cur + d + cards.length) % cards.length; show(); };
-    const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); };
-    document.addEventListener('keydown', onKey);
-    modal.addEventListener('click', (e) => {
-      if (e.target.closest('.gp-close') || e.target === modal) return close();
-      if (e.target.closest('.gp-prev') || e.target.closest('.gp-card.posL')) return go(-1);
-      if (e.target.closest('.gp-next') || e.target.closest('.gp-card.posR')) return go(1);
-    });
-    let sx = null;
-    modal.addEventListener('pointerdown', (e) => { sx = e.clientX; });
-    modal.addEventListener('pointerup', (e) => { if (sx === null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1); });
-    show();
-    const closeBtn = modal.querySelector('.gp-close'); if (closeBtn) closeBtn.focus();
+  // Progression : un seul niveau visible à la fois. 1 = vue globale (par défaut), 2 = progression de chaque cours,
+  // 3 = détail complet d'un cours. Le niveau choisi est conservé quand la page est recalculée (après un quiz, etc.).
+  window.__akPv = window.__akPv || { lv: 1, k: '' };
+  const pvApply = () => document.querySelectorAll('.pv').forEach((root) => {
+    const st = window.__akPv;
+    let lv = st.lv;
+    const detail = lv === 3 && st.k ? root.querySelector('.pv-l3.pv-k-' + st.k) : null;
+    if (lv === 3 && !detail) lv = root.querySelector('.pv-l2') ? 2 : 1;   // cours supprimé entre-temps
+    if (!root.querySelector('.pv-l2')) lv = 1;
+    ['lv-2', 'lv-3'].forEach((c) => { const on = c === 'lv-' + lv; if (root.classList.contains(c) !== on) root.classList.toggle(c, on); });
+    root.querySelectorAll('.pv-l3').forEach((sec) => { const on = sec === detail; if (sec.classList.contains('on') !== on) sec.classList.toggle('on', on); });
+  });
+  const pvGo = (el) => {
+    const prevLv = window.__akPv.lv;
+    if (el.classList.contains('pv-to-1')) window.__akPv = { lv: 1, k: '' };
+    else if (el.classList.contains('pv-to-2')) window.__akPv = { lv: 2, k: '' };
+    else { const m = el.className.match(/pv-k-([0-9a-f]+)/); if (!m) return; window.__akPv = { lv: 3, k: m[1] }; }
+    pvApply();
+    const root = el.closest('.pv') || document.querySelector('.pv');
+    if (root && window.__akPv.lv !== prevLv) {
+      const top = root.getBoundingClientRect().top;
+      if (top < 0) window.scrollBy({ top: top - 80, behavior: 'smooth' });
+      const back = root.querySelector(window.__akPv.lv === 3 ? '.pv-l3.on .pv-back' : (window.__akPv.lv === 2 ? '.pv-l2 .pv-back' : '.pv-l1 .pv-to-2'));
+      if (back) back.focus({ preventScroll: true });
+    }
   };
-  document.addEventListener('click', (e) => { const h = e.target.closest && e.target.closest('.gp-open'); if (h) gpOpen(h); });
-  document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.gp-open')) { e.preventDefault(); gpOpen(e.target); } });
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest && e.target.closest('.pv-to-1, .pv-to-2, .pv-to-3');
+    if (el && !e.target.closest('.ak-go')) { e.preventDefault(); pvGo(el); }
+  });
+  document.addEventListener('keydown', (e) => {
+    const el = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.pv-to-2[role=button], .pv-to-3[role=button]');
+    if (el) { e.preventDefault(); pvGo(el); }
+    if (e.key === 'Escape' && document.querySelector('.pv.lv-2, .pv.lv-3') && e.target.closest && e.target.closest('.pv')) {
+      window.__akPv = window.__akPv.lv === 3 ? { lv: 2, k: '' } : { lv: 1, k: '' }; pvApply();
+    }
+  });
+  window.setInterval(pvApply, 300);
   // Session perdue (serveur redémarré, page restée ouverte) : on recharge une fois pour se reconnecter automatiquement
   window.setInterval(() => {
     const txt = [...document.querySelectorAll('#upload-status, #plan-status, #login-status, .ak-status, [id$="-status"]')].map((e) => e.textContent || '').join(' ');
@@ -8369,10 +8321,10 @@ AKORI_NAV_JS = r"""
   };
   document.addEventListener('pointerup', mmEnd); document.addEventListener('pointercancel', mmEnd);
   // Chat : heure relative des messages (« à l'instant », « il y a 5 min », « il y a 2 h », « hier à 21:40 »)
-  const relTime = (iso) => {
-    const d = new Date(iso); if (isNaN(d)) return null;
+  const relTime = (d) => {
+    if (!(d instanceof Date) || isNaN(d)) return null;
     const en = window.__akoriLang === 'en';
-    const s = (Date.now() - d.getTime()) / 1000;
+    const s = Math.max(0, (Date.now() - d.getTime()) / 1000);   // horloges légèrement décalées : jamais négatif
     const hm = d.toLocaleTimeString(en ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' });
     if (s < 60) return en ? 'just now' : "à l'instant";
     if (s < 3600) { const m = Math.floor(s / 60); return en ? `${m} min ago` : `il y a ${m} min`; }
@@ -8381,12 +8333,17 @@ AKORI_NAV_JS = r"""
     if (d.toDateString() === y.toDateString()) return en ? `yesterday at ${hm}` : `hier à ${hm}`;
     return d.toLocaleDateString(en ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit' }) + (en ? ' at ' : ' à ') + hm;
   };
-  const tickTimes = () => document.querySelectorAll('.msg-time[class*="ts-"]').forEach((el) => {
-    const m = el.className.match(/ts-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/);
+  const tickTimes = () => document.querySelectorAll('.msg-time[class*="ts-e"]').forEach((el) => {
+    const m = el.className.match(/ts-e(\d{9,11})/);
     if (!m) return;
-    const t = relTime(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`); if (t && el.textContent !== t) el.textContent = t;
+    const d = new Date(+m[1] * 1000);
+    const t = relTime(d); if (t && el.textContent !== t) el.textContent = t;
+    const en = window.__akoriLang === 'en';
+    const full = d.toLocaleString(en ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    if (el.__akFull === undefined) el.__akBase = el.title || '';   // infobulle : date et heure exactes (heure du navigateur)
+    if (el.__akFull !== full) { el.__akFull = full; el.title = full + (el.__akBase ? ' · ' + el.__akBase : ''); }
   });
-  window.setInterval(tickTimes, 2000);
+  window.setInterval(tickTimes, 1000);
   // Page de présentation : apparition au défilement, ancres, bouton « Se connecter »
   const lrIO = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); lrIO.unobserve(e.target); } }), { threshold: .12 }) : null;
   const scanLr = () => document.querySelectorAll('.lr:not(.in):not([data-lr])').forEach((el) => { el.dataset.lr = '1'; if (lrIO) lrIO.observe(el); else el.classList.add('in'); });
@@ -8618,7 +8575,7 @@ def _views_for(user, status="", token=None):
         sel = names[-1] if names else None
         data = (
             dashboard_html(sel), documents_html_v16(sel), course_overview_html(sel), course_overview_html(sel),
-            global_progress_html(sel), progress_detail_html(sel), _chat_history_for_ui(sel), history_view(sel),
+            global_progress_html(sel), gr.update(), _chat_history_for_ui(sel), history_view(sel),
         )
     finally:
         _CUR_USER.reset(tok)
@@ -9809,13 +9766,11 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
                             send_btn = gr.Button("➤", variant="primary", scale=0, min_width=44, elem_id="assistant-send")
 
                     with gr.Tab("Progression", id="progress"):
-                        with gr.Row(elem_classes="ak-cols", equal_height=False):
-                            with gr.Column(scale=1, min_width=300, elem_classes="ak-pane"):
-                                gr.HTML("<div class='pane-title'>Vue d'ensemble</div>")
-                                global_progress_output = gr.HTML(global_progress_html(doc_selector.value))
-                            with gr.Column(scale=1, min_width=300, elem_classes="ak-pane"):
-                                gr.HTML("<div class='pane-title'>Cours actif</div>")
-                                progress_output = gr.HTML(progress_detail_html(doc_selector.value))
+                        # Une seule vue, sur trois niveaux (globale → par cours → détail d'un cours) : plus de doublon.
+                        with gr.Column(elem_classes="ak-pane pv-pane"):
+                            global_progress_output = gr.HTML(global_progress_html(doc_selector.value))
+                            # ancien panneau « Cours actif » : conservé invisible pour ne pas toucher aux sorties des événements
+                            progress_output = gr.HTML("", visible=False)
 
                     with gr.Tab("À revoir", id="reviewq") as tab_reviewq:
                         pins_box = gr.HTML(pins_view(doc_selector.value))
@@ -9983,7 +9938,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
             message, gr.update(choices=names, value=selected), documents_html_v16(selected),
             dashboard_html(selected), course_overview_html(selected),
             course_overview_html(selected), global_progress_html(selected),
-            progress_detail_html(selected), _chat_history_for_ui(selected),
+            gr.update(), _chat_history_for_ui(selected),
             history_view(selected), *_revision_views(selected, lang),
         )
 
@@ -10095,7 +10050,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
 
     def refresh_all(d, lang=None):
         return (dashboard_html(d), documents_html_v16(d), course_overview_html(d), course_overview_html(d),
-                global_progress_html(d), progress_detail_html(d), _chat_history_for_ui(d), history_view(d),
+                global_progress_html(d), gr.update(), _chat_history_for_ui(d), history_view(d),
                 *_revision_views(d, lang))
 
     doc_selector.change(refresh_all, inputs=[doc_selector, lang_choice],
@@ -10227,14 +10182,14 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
         inputs=[flashcards_state, flash_index, doc_selector, lang_choice],
         outputs=[flash_index, flash_revealed, flash_view, flash_actions, generate_flash],
         queue=False,
-    ).then(lambda d: (global_progress_html(d), progress_detail_html(d)), inputs=[doc_selector], outputs=[global_progress_output, progress_output], queue=False).then(
+    ).then(lambda d: (global_progress_html(d), gr.update()), inputs=[doc_selector], outputs=[global_progress_output, progress_output], queue=False).then(
         after_session_refresh, None, [plan_box, journal_box], queue=False, show_progress="hidden")
     flash_review.click(
         lambda c, i, d, lg: flashcard_mark_handler(c, i, "review", d, lg),
         inputs=[flashcards_state, flash_index, doc_selector, lang_choice],
         outputs=[flash_index, flash_revealed, flash_view, flash_actions, generate_flash],
         queue=False,
-    ).then(lambda d: (global_progress_html(d), progress_detail_html(d)), inputs=[doc_selector], outputs=[global_progress_output, progress_output], queue=False).then(
+    ).then(lambda d: (global_progress_html(d), gr.update()), inputs=[doc_selector], outputs=[global_progress_output, progress_output], queue=False).then(
         after_session_refresh, None, [plan_box, journal_box], queue=False, show_progress="hidden")
 
     # Quiz
@@ -10254,7 +10209,7 @@ with gr.Blocks(title="AKORI — AI Study Assistant") as demo:
         inputs=[quiz_state, quiz_index, quiz_validated, quiz_answers, doc_selector],
         outputs=[quiz_index, quiz_validated, quiz_view_box, quiz_status, quiz_choice, quiz_next],
         queue=False,
-    ).then(lambda d: (global_progress_html(d), progress_detail_html(d)), inputs=[doc_selector], outputs=[global_progress_output, progress_output], queue=False).then(
+    ).then(lambda d: (global_progress_html(d), gr.update()), inputs=[doc_selector], outputs=[global_progress_output, progress_output], queue=False).then(
         after_session_refresh, None, [plan_box, journal_box], queue=False, show_progress="hidden")
 
     # Thème clair / sombre (mémorisé dans le navigateur)
